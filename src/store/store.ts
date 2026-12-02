@@ -82,10 +82,10 @@ const reconcile = (doc: KsbDocument): Partial<EditorState> => {
 }
 
 /** 変更を当てたあと、図形につながった線を追いかけさせる */
-const apply = (doc: KsbDocument, fn: Mutator) =>
+const apply = (doc: KsbDocument, fn: Mutator, moved?: ReadonlySet<string>) =>
   produce(doc, (d) => {
     fn(d)
-    syncConnectors(d, doc)
+    syncConnectors(d, doc, moved)
   })
 
 /** 1回の操作として履歴に積む */
@@ -106,11 +106,28 @@ export const patchSilently = (fn: Mutator) => {
 
 // ドラッグなど、連続した変更を1回の操作にまとめる
 let txBase: KsbDocument | null = null
+/** このドラッグで位置や大きさが変わったオブジェクト */
+let txMoved = new Set<string>()
 export const beginTx = () => {
   txBase = get().doc
+  txMoved = new Set()
 }
 export const liveTx = (fn: Mutator) => {
-  set({ doc: apply(get().doc, fn) })
+  const { doc } = get()
+  const next = apply(doc, fn, txMoved)
+  noteMoved(doc, next, txMoved)
+  set({ doc: next })
+}
+const noteMoved = (prev: KsbDocument, next: KsbDocument, into: Set<string>) => {
+  for (const slide of next.slides) {
+    const before = prev.slides.find((s) => s.id === slide.id)
+    if (!before || before === slide) continue
+    const old = new Map(before.objects.map((o) => [o.id, o]))
+    for (const o of slide.objects) {
+      const p = old.get(o.id)
+      if (p && p !== o && (p.x !== o.x || p.y !== o.y || p.w !== o.w || p.h !== o.h)) into.add(o.id)
+    }
+  }
 }
 export const endTx = () => {
   const { doc, past } = get()

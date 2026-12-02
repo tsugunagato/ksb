@@ -62,8 +62,12 @@ const sameRect = (r: Rect, q: Rect) => r.x === q.x && r.y === q.y && r.w === q.w
  * - 線そのものを動かした（端の位置が変わり、相手は動いていない）なら、その端のつながりを外す
  * - 相手が消えていたら、つながりを外す
  * - つながっている端を相手の位置に合わせる
+ *
+ * dragged はドラッグ中に、それまでのフレームで動いたオブジェクト。線と図形を一緒にドラッグすると、
+ * あるフレームでは図形が動かない（同じ位置に留まる・開始位置を通る）ことがあるが、
+ * それを「線だけ動かした」と取り違えないようにする。
  */
-export const syncConnectors = (d: Draft<KsbDocument>, base: KsbDocument) => {
+export const syncConnectors = (d: Draft<KsbDocument>, base: KsbDocument, dragged?: ReadonlySet<string>) => {
   for (const slide of d.slides) {
     const lines = slide.objects.filter(
       (o): o is Draft<LineObject> => o.type === 'line' && !!(o.startBind || o.endBind),
@@ -88,7 +92,7 @@ export const syncConnectors = (d: Draft<KsbDocument>, base: KsbDocument) => {
         const targetBefore = baseById.get(bind.id)
         // 触っていないつながりは draft（元の値の代理）なので、元の値と比べる
         const freshlySet = before?.type === 'line' && before[key] !== (isDraft(bind) ? original(bind) : bind)
-        const targetStill = target && targetBefore && sameRect(target, targetBefore)
+        const targetStill = target && targetBefore && sameRect(target, targetBefore) && !dragged?.has(bind.id)
         if (!target || (moved && !freshlySet && targetStill)) delete line[key]
       }
       if (!line.startBind && !line.endBind) continue
