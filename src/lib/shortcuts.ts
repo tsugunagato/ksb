@@ -73,7 +73,7 @@ const onKeyDown = (e: KeyboardEvent) => {
       return run(() => (s.selection.length ? nudge(0, step) : stepSlide(1)))
     case 'Enter': {
       const only = s.selection.length === 1 && currentSlide().objects.find((o) => o.id === s.selection[0])
-      return only && (isEditable(only) || only.type === 'chart') ? run(() => startEditing(only.id)) : undefined
+      return only && isEditable(only) ? run(() => startEditing(only.id)) : undefined
     }
     case 'F5':
       return run(() => startPresentation('fullscreen', !e.shiftKey))

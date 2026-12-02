@@ -123,9 +123,13 @@ export const JOURNEYS = {
   },
 
   chart: {
-    about: 'insert a chart, edit and paste data in the data editor, switch bar/line/pie/donut',
+    about: 'insert a chart, double-click opens its data editor, edit and paste data, switch bar/line/pie/donut',
     async run({ page, expect, shot }) {
       await page.getByTitle('グラフ', { exact: true }).click()
+      const inserted = objectsOf(await state(page)).find((o) => o.type === 'chart')
+      await page.mouse.dblclick(...(await toScreen(page, inserted.x + inserted.w / 2, inserted.y + inserted.h / 2)))
+      expect(await page.getByRole('button', { name: '完了' }).isVisible(), 'double-clicking the chart opens its data editor')
+      await page.getByRole('button', { name: '完了' }).click()
       await page.getByRole('button', { name: 'データを編集' }).click()
       await page.locator('[data-grid="1,1"]').fill('99')
       await page.locator('[data-grid="2,0"]').click()

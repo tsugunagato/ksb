@@ -428,7 +428,7 @@ export function Stage() {
     const sel = get().selection
     // グループ選択中なら、まず中の1つを選ぶ。もう一度で文字編集
     if (obj.groupId && sel.length > 1) return select([id])
-    if (isEditable(obj) || obj.type === 'chart') startEditing(id, cellOf(e.target as HTMLElement))
+    if (isEditable(obj)) startEditing(id, cellOf(e.target as HTMLElement))
   }
 
   const onPointerMove = (e: RPointerEvent) => {

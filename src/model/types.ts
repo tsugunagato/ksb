@@ -159,9 +159,9 @@ export const isShape = (o: SlideObject): o is ShapeObject => o.type === 'rect' |
 export const hasStyle = (o: SlideObject): o is TextObject | ShapeObject | TableObject | ChartObject =>
   hasText(o) || o.type === 'table' || o.type === 'chart'
 
-/** ダブルクリックで中身を書き換えられるもの */
-export const isEditable = (o: SlideObject): o is TextObject | ShapeObject | CodeObject | TableObject =>
-  hasText(o) || o.type === 'code' || o.type === 'table'
+/** ダブルクリックや Enter で中身を書き換えられるもの（グラフはデータの編集画面を開く） */
+export const isEditable = (o: SlideObject): o is TextObject | ShapeObject | CodeObject | TableObject | ChartObject =>
+  hasText(o) || o.type === 'code' || o.type === 'table' || o.type === 'chart'
 
 /** 高さが中身で決まるもの（幅だけ変えられる） */
 export const isAutoHeight = (o: SlideObject) => o.type === 'text' || o.type === 'code' || o.type === 'table'
