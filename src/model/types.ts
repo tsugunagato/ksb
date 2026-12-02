@@ -119,7 +119,6 @@ export interface LineObject extends ObjectBase {
 }
 
 export type SlideObject = TextObject | ShapeObject | ImageObject | CodeObject | TableObject | ChartObject | LineObject
-export type ObjectType = SlideObject['type']
 
 export interface Slide {
   id: string

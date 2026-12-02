@@ -40,7 +40,6 @@ export const startEditing = (id: string, cell: [number, number] | null = null) =
   if (obj?.type === 'chart') return set({ dataEditorId: id, selection: [id] })
   set({ editingId: id, selection: [id], editingCell: obj?.type === 'table' ? (cell ?? [0, 0]) : null })
 }
-export const stopEditing = () => set({ editingId: null, editingCell: null })
 
 // ── オブジェクト ──
 
