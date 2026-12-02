@@ -117,7 +117,8 @@ export const openWithPicker = async () => {
 
 export const newDocument = () => {
   if (!confirmDiscard()) return
-  loadDocument(emptyDocument(), {}, { handle: null, name: null, savedDoc: null })
+  const doc = emptyDocument()
+  loadDocument(doc, {}, { handle: null, name: null, savedDoc: doc })
 }
 
 // ── 自動保存（ブラウザ内） ──

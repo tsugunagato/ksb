@@ -11,7 +11,7 @@ export type Mutator = (d: Draft<KsbDocument>) => void
 export interface FileInfo {
   handle: FileSystemFileHandle | null
   name: string | null
-  /** 最後にファイルへ保存した時点の文書。現在の文書と違えば未保存 */
+  /** 失っても困らない時点の文書（最後に保存・読み込み・新規作成したとき）。現在の文書と違えば未保存 */
   savedDoc: KsbDocument | null
 }
 
@@ -54,7 +54,7 @@ export const useEditor = create<EditorState>(() => ({
   editingCell: null,
   dataEditorId: null,
   layoutPicker: false,
-  file: { handle: null, name: null, savedDoc: null },
+  file: { handle: null, name: null, savedDoc: initialDoc },
   presenting: null,
   presentIndex: 0,
   toast: null,
@@ -96,11 +96,12 @@ export const commit = (fn: Mutator) => {
   set({ doc: next, past: [...past, doc].slice(-HISTORY_LIMIT), future: [], ...reconcile(next) })
 }
 
-/** 履歴に積まない書き換え（文字の高さの自動計測など、操作の結果として決まる値） */
+/** 履歴に積まない書き換え（文字の高さの自動計測など、操作の結果として決まる値）。保存済みの文書を「未保存」にはしない */
 export const patchSilently = (fn: Mutator) => {
-  const { doc } = get()
+  const { doc, file } = get()
   const next = apply(doc, fn)
-  if (next !== doc) set({ doc: next })
+  if (next === doc) return
+  set(file.savedDoc === doc ? { doc: next, file: { ...file, savedDoc: next } } : { doc: next })
 }
 
 // ドラッグなど、連続した変更を1回の操作にまとめる
