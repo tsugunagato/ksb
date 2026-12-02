@@ -1,6 +1,6 @@
 ---
 name: verify-connectors
-description: Property check for ksb's arrows-attached-to-shapes logic (src/lib/connectors.ts and the store paths that call it). Replays thousands of random editing sessions through the real store actions and drag gestures and proves attached line ends stay on their shapes and only come loose when the user detaches them. Use after any change to connectors.ts, store.ts (apply / commit / liveTx / patchSilently / undo), actions.ts move/duplicate/paste/delete code, snapping, or the drag code in Stage.tsx.
+description: Property check for ksb's arrows-attached-to-shapes logic (src/lib/connectors.ts and the store paths that call it). Replays thousands of random editing sessions through the real store actions and drag gestures and proves attached line ends stay on their shapes and only come loose when the user detaches them. Use after any change to connectors.ts, store.ts (apply / commit / liveTx / patchSilently / undo), actions.ts move/duplicate/paste/delete code, snapping, src/lib/gestures.ts, or the drag loops in Stage.tsx.
 ---
 
 # verify-connectors
@@ -37,7 +37,7 @@ A run takes under a second for the default 1000 random scenarios. Use `--runs=30
 
 Replay the counterexample, then ask whether a user could do those steps:
 
-- **Gesture mirrors.** Move, resize, endpoint drag and line drawing are copied from `src/components/Stage.tsx` (`startMove`, `startResize`, `startEndpoint`, `startLine`, `placeEnd`, `snapEnd`, `snapAngle`) because they live inside the component. If Stage.tsx changed and the mirror did not, a failure may be the mirror's fault. Diff the two first.
+- **Gesture loops.** Move, resize, endpoint drag and line drawing call the real per-frame functions in `src/lib/gestures.ts` (`moveFrame`, `resizeFrame`, `endpointFrame`, `placeEnd`, `drawFrame`, `finishLine`), as Stage.tsx does. Only the thin loops around them are copied from `src/components/Stage.tsx` (`startMove`, `startResize`, `startEndpoint`, `startLine`): which objects a drag reads at its start, `beginTx` / `liveTx` / `endTx`, and the small `liveTx` mutator that writes each frame's result. If a loop in Stage.tsx changed and the copy did not, a failure may be the copy's fault. Diff the two first.
 - **Frames.** Frame offsets are whole pixels, as Stage rounds `p.x - p0.x`. `same` repeats the last frame, which is what the pointer does while snapping holds a position. Both are real behaviour.
 - **Rounding.** A failure that hinges on a half pixel in the *facing* rule should be judged against the half-pixel slack in `checkPlacement` before you call it a bug.
 
@@ -97,11 +97,12 @@ Not covered:
 | `src/lib/connectors.ts`: `syncConnectors`, `resolveEnds`, `bindPoint`, `facingSide`, `anchorPoint`, `findBind`, `canBind` | all logic under test |
 | `src/store/store.ts`: `apply`, `commit`, `patchSilently`, `beginTx` / `liveTx` / `endTx`, `noteMoved`, `undo`, `redo`, `loadDocument` | every edit funnels through `apply`; drags record moved objects in `txMoved` |
 | `src/store/actions.ts`: `addObjects`, `updateObjects` / `updateSelected`, `deleteSelection`, `cloneAll`, `duplicateSelection`, `copySelection` / `cutSelection` / `pasteClipboard`, `nudge`, `align`, `distribute`, `groupSelection` / `ungroupSelection`, `moveLayer`, `select`, `expandGroup` | called directly |
-| `src/lib/snap.ts`: `snapMove`, `snapResize`, `snapPoint` | called directly by the gesture mirrors |
-| `src/components/Stage.tsx`: `startMove`, `startResize`, `startEndpoint`, `startLine`, `placeEnd`, `snapEnd`, `snapAngle`, `SNAP_PX` | **mirrored** in `check/property.mjs`; re-copy when these change |
+| `src/lib/snap.ts`: `snapMove`, `snapResize`, `snapPoint` | called through `src/lib/gestures.ts` |
+| `src/lib/gestures.ts`: `moveFrame`, `resizeFrame`, `endpointFrame`, `placeEnd`, `drawFrame`, `finishLine`, `SNAP_PX` | called directly by the gesture loops |
+| `src/components/Stage.tsx`: the per-frame loops of `startMove`, `startResize`, `startEndpoint`, `startLine` (start-of-drag reads, `beginTx` / `liveTx` mutator / `endTx`) | **mirrored** in `check/property.mjs`; re-copy when these change |
 | `src/components/ContextPanel.tsx`: `moveTo` (X field), W field; `src/components/SlideView.tsx`: `setHeight` | **mirrored** |
 
-**Sync commit: `e658802`.** The check was last confirmed to describe the code above at this commit. When any covered file changed after it (`git diff --stat e658802 -- <files>`), reread the change, update the mirrors or property if needed, run the full check and all mutants, and only then move this commit forward.
+**Sync commit: `3af5484`.** The check was last confirmed to describe the code above at this commit. When any covered file changed after it (`git diff --stat 3af5484 -- <files>`), reread the change, update the mirrors or property if needed, run the full check and all mutants, and only then move this commit forward.
 
 ## Findings so far
 
@@ -115,5 +116,5 @@ Not covered:
 ## Files
 
 - `check/run.mjs`: entry point. Handles flags, the TypeScript resolve hook, mutant injection, and a `window` shim for the store's toast timer.
-- `check/property.mjs`: generators, gesture mirrors, the two property checks (`checkPlacement`, `checkKept`) and plain-language reporting.
+- `check/property.mjs`: generators, the gesture loops (mirrored from Stage.tsx, calling `src/lib/gestures.ts`), the two property checks (`checkPlacement`, `checkKept`) and plain-language reporting.
 - `check/mutants.mjs`: broken variants that must be caught.

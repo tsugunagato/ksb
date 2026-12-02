@@ -4,47 +4,19 @@
 //   2. An attachment comes loose only when its target is deleted, the user drags that end
 //      elsewhere, or the user moves the line while its target stays where it was.
 // Each run builds a slide of shapes and replays a random sequence of real store actions.
-// Pointer gestures (move, resize, endpoint drag, drawing a line) are mirrored from
-// src/components/Stage.tsx, frame by frame, through the same liveTx / snap / findBind calls.
+// Pointer gestures (move, resize, endpoint drag, drawing a line) run frame by frame through the
+// same src/lib/gestures.ts functions and liveTx calls as src/components/Stage.tsx.
 import fc from 'fast-check'
 import { beginTx, currentSlide, endTx, liveTx, loadDocument, patchSilently, redo, undo, useEditor } from '../../../../src/store/store.ts'
 import * as A from '../../../../src/store/actions.ts'
-import { createLine, createShape, createText, emptyDocument } from '../../../../src/model/factory.ts'
-import { SLIDE_H, SLIDE_W, isAutoHeight, lineBox, lineEnds } from '../../../../src/model/types.ts'
+import { createShape, createText, emptyDocument } from '../../../../src/model/factory.ts'
+import { isAutoHeight, lineEnds } from '../../../../src/model/types.ts'
 import { boundsOf } from '../../../../src/lib/geometry.ts'
-import { snapMove, snapPoint, snapResize } from '../../../../src/lib/snap.ts'
-import { bindPoint, findBind } from '../../../../src/lib/connectors.ts'
+import { drawFrame, endpointFrame, finishLine, moveFrame, placeEnd, resizeFrame } from '../../../../src/lib/gestures.ts'
 
 const get = useEditor.getState
-const SNAP_PX = 6 // Stage.tsx
-const frame = { w: SLIDE_W, h: SLIDE_H }
 
-// ── mirrors of Stage.tsx ──
-
-/** Stage.tsx snapAngle */
-const snapAngle = (o, p) => {
-  const step = Math.PI / 4
-  const a = Math.round(Math.atan2(p.y - o.y, p.x - o.x) / step) * step
-  const len = Math.hypot(p.x - o.x, p.y - o.y)
-  return { x: Math.round(o.x + Math.cos(a) * len), y: Math.round(o.y + Math.sin(a) * len) }
-}
-
-/** Stage.tsx snapEnd */
-const snapEnd = (from, p, keys, others, scale) => {
-  if (from && keys.shift) return snapAngle(from, p)
-  if (keys.meta) return { x: Math.round(p.x), y: Math.round(p.y) }
-  const r = snapPoint(p, others, frame, SNAP_PX / scale)
-  return { x: Math.round(r.x), y: Math.round(r.y) }
-}
-
-/** Stage.tsx placeEnd */
-const placeEnd = (from, raw, keys, exclude, scale) => {
-  const objs = currentSlide().objects
-  const hit = keys.meta ? null : findBind(raw, objs, exclude, from, scale)
-  if (hit) return { point: hit.point, hit }
-  const p = snapEnd(from, raw, keys, objs.filter((o) => !exclude.has(o.id)), scale)
-  return { point: { x: p.x, y: p.y }, hit: null }
-}
+// ── gestures: Stage.tsx's per-frame loops, one frame per generated pointer position ──
 
 /** Stage.tsx startMove: offsets are whole pixels from the pointer, then snapping may add a fraction */
 const moveGesture = ({ frames, keys, scale }) => {
@@ -57,16 +29,7 @@ const moveGesture = ({ frames, keys, scale }) => {
   const others = objs.filter((o) => !sel.has(o.id))
   beginTx()
   for (const f of frames) {
-    let { dx, dy } = f
-    const lockX = keys.shift && Math.abs(dy) > Math.abs(dx)
-    const lockY = keys.shift && !lockX
-    if (lockX) dx = 0
-    if (lockY) dy = 0
-    if (!keys.meta) {
-      const r = snapMove({ ...box0, x: box0.x + dx, y: box0.y + dy }, others, frame, SNAP_PX / scale)
-      if (!lockX) dx += r.dx
-      if (!lockY) dy += r.dy
-    }
+    const { dx, dy } = moveFrame(box0, others, f.dx, f.dy, keys, scale)
     liveTx((d) => {
       const s = d.slides.find((x) => x.id === get().slideId)
       for (const o of s.objects) {
@@ -89,35 +52,16 @@ const resizeGesture = ({ handle, frames, keys, scale }) => {
   if (!obj || obj.type === 'line' || get().selection.length !== 1) return
   const r0 = { x: obj.x, y: obj.y, w: obj.w, h: obj.h }
   const others = currentSlide().objects.filter((o) => o.id !== id)
-  const edges = { left: handle.includes('w'), right: handle.includes('e'), top: handle.startsWith('n'), bottom: handle.startsWith('s') }
-  const corner = handle.length === 2
   beginTx()
   for (const { dx, dy } of frames) {
-    let r = { ...r0 }
-    if (edges.left) { r.x = r0.x + dx; r.w = r0.w - dx }
-    if (edges.right) r.w = r0.w + dx
-    if (edges.top) { r.y = r0.y + dy; r.h = r0.h - dy }
-    if (edges.bottom) r.h = r0.h + dy
-    const keepRatio = corner && (keys.shift || obj.type === 'image')
-    if (keepRatio) {
-      const ratio = r0.w / r0.h
-      if (Math.abs(r.w - r0.w) / r0.w > Math.abs(r.h - r0.h) / r0.h) r.h = r.w / ratio
-      else r.w = r.h * ratio
-      if (edges.left) r.x = r0.x + r0.w - r.w
-      if (edges.top) r.y = r0.y + r0.h - r.h
-    } else if (!keys.meta) {
-      r = snapResize(r, edges, others, frame, SNAP_PX / scale).rect
-    }
-    const MIN = 8
-    if (r.w < MIN) { if (edges.left) r.x -= MIN - r.w; r.w = MIN }
-    if (r.h < MIN) { if (edges.top) r.y -= MIN - r.h; r.h = MIN }
+    const { rect } = resizeFrame(r0, handle, obj.type === 'image', others, dx, dy, keys, scale)
     liveTx((d) => {
       const o = d.slides.find((x) => x.id === get().slideId).objects.find((x) => x.id === id)
-      o.x = Math.round(r.x)
-      o.w = Math.round(r.w)
+      o.x = rect.x
+      o.w = rect.w
       if (!isAutoHeight(o)) {
-        o.y = Math.round(r.y)
-        o.h = Math.round(r.h)
+        o.y = rect.y
+        o.h = rect.h
       }
     })
     checkPlacement('during a resize')
@@ -135,12 +79,7 @@ const endpointGesture = ({ which, frames, keys, scale }, acted) => {
   for (const ptr of frames) {
     const line = currentSlide().objects.find((o) => o.id === id)
     if (line?.type !== 'line') break
-    const ends = lineEnds(line)
-    const other = which === 'p1' ? { x: ends.x2, y: ends.y2 } : { x: ends.x1, y: ends.y1 }
-    const otherBind = which === 'p1' ? line.endBind : line.startBind
-    const exclude = new Set([id, ...(otherBind ? [otherBind.id] : [])])
-    const { point, hit } = placeEnd(other, pointAt(ptr), keys, exclude, scale)
-    const box = which === 'p1' ? lineBox(point, other) : lineBox(other, point)
+    const { box, hit } = endpointFrame(line, which, pointAt(ptr), currentSlide().objects, keys, scale)
     liveTx((d) => {
       const o = d.slides.find((x) => x.id === get().slideId).objects.find((x) => x.id === id)
       if (o?.type !== 'line') return
@@ -156,27 +95,18 @@ const endpointGesture = ({ which, frames, keys, scale }, acted) => {
 /** Stage.tsx startLine */
 const drawGesture = ({ from, frames, keys, scale }) => {
   const raw0 = pointAt(from)
-  const first = placeEnd(raw0, raw0, keys, new Set(), scale)
+  const first = placeEnd(raw0, raw0, currentSlide().objects, new Set(), keys, scale)
   const startHit = first.hit
   let start = first.point
   let end = null
   let endHit = null
   for (const ptr of frames) {
-    const exclude = new Set(startHit ? [startHit.id] : [])
-    const r = placeEnd(start, pointAt(ptr), keys, exclude, scale)
-    end = r.point
+    const r = drawFrame(start, startHit, pointAt(ptr), currentSlide().objects, keys, scale)
+    start = r.start
+    end = r.end
     endHit = r.hit
-    if (startHit) start = bindPoint(startHit.rect, startHit.anchor, end)
   }
-  const small = !end || Math.hypot(end.x - start.x, end.y - start.y) * scale < 6
-  const to = small ? { x: start.x + 400, y: start.y } : end
-  const hitB = small ? null : endHit
-  A.addObjects([
-    createLine(start.x, start.y, to.x, to.y, {
-      ...(startHit && { startBind: { id: startHit.id, anchor: startHit.anchor } }),
-      ...(hitB && { endBind: { id: hitB.id, anchor: hitB.anchor } }),
-    }),
-  ])
+  A.addObjects([finishLine(start, end, startHit, endHit, scale)])
   A.setTool('select')
 }
 
@@ -324,10 +254,10 @@ const run = (cmd) => {
 function describe(cmd) {
   switch (cmd.t) {
     case 'select': return `select objects #${cmd.picks.join(', #')}`
-    case 'move': return `drag the selection${cmd.keys.meta ? ' with ⌘' : ''}${cmd.keys.shift ? ' with Shift' : ''} through ${cmd.frames.map((f) => `(${f.dx},${f.dy})`).join(' → ')} at zoom ${cmd.scale}`
+    case 'move': return `drag the selection${cmd.keys.free ? ' with ⌘' : ''}${cmd.keys.shift ? ' with Shift' : ''} through ${cmd.frames.map((f) => `(${f.dx},${f.dy})`).join(' → ')} at zoom ${cmd.scale}`
     case 'resize': return `resize by the ${cmd.handle} handle through ${cmd.frames.map((f) => `(${f.dx},${f.dy})`).join(' → ')}`
     case 'endpoint': return `drag the line's ${cmd.which === 'p1' ? 'start' : 'end'} through ${cmd.frames.map(ptrText).join(' → ')}`
-    case 'draw': return `draw a line from ${ptrText(cmd.from)} through ${cmd.frames.map(ptrText).join(' → ')}${cmd.keys.meta ? ' with ⌘' : ''}`
+    case 'draw': return `draw a line from ${ptrText(cmd.from)} through ${cmd.frames.map(ptrText).join(' → ')}${cmd.keys.free ? ' with ⌘' : ''}`
     case 'addShape': return `add a ${cmd.kind} at ${cmd.x},${cmd.y} size ${cmd.w}×${cmd.h}`
     case 'nudge': return `arrow-key nudge (${cmd.dx},${cmd.dy})`
     case 'align': return `align ${cmd.kind}`
@@ -343,7 +273,7 @@ const ptrText = (p) => (p.free ? `(${p.free.x},${p.free.y})` : `object #${p.obj}
 
 // ── generators ──
 
-const keys = fc.record({ meta: fc.oneof({ weight: 4, arbitrary: fc.constant(false) }, { weight: 1, arbitrary: fc.constant(true) }), shift: fc.oneof({ weight: 4, arbitrary: fc.constant(false) }, { weight: 1, arbitrary: fc.constant(true) }) })
+const keys = fc.record({ free: fc.oneof({ weight: 4, arbitrary: fc.constant(false) }, { weight: 1, arbitrary: fc.constant(true) }), shift: fc.oneof({ weight: 4, arbitrary: fc.constant(false) }, { weight: 1, arbitrary: fc.constant(true) }) })
 const scale = fc.constantFrom(0.5, 0.75, 1)
 const offset = fc.oneof(fc.integer({ min: -12, max: 12 }), fc.integer({ min: -400, max: 400 }))
 const frames = fc
