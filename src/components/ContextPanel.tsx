@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Draft } from 'immer'
 import type {
-  ChartKind, ChartObject, CodeObject, LineEnd, LineObject, SlideObject, TableObject, TextAlign, TextStyle, VAlign,
+  ChartKind, ChartObject, CodeObject, ImageObject, LineEnd, LineObject, SlideObject, TableObject, TextAlign, TextStyle, VAlign,
 } from '../model/types'
 import { hasStyle, isAutoHeight, isShape, isPieKind } from '../model/types'
 import { SWATCHES } from '../model/factory'
@@ -10,7 +10,7 @@ import { boundsOf } from '../lib/geometry'
 import { currentSlide, useEditor } from '../store/store'
 import {
   addTableCol, addTableRow, align, deleteSelection, deleteSlide, distribute, duplicateSelection, duplicateSlide,
-  groupSelection, moveLayer, removeTableCol, removeTableRow, ungroupSelection, updateObjects, updateSelected, updateSlide,
+  groupSelection, moveLayer, removeTableCol, removeTableRow, ungroupSelection, updateOne, updateSelected, updateSlide,
   type AlignKind,
 } from '../store/actions'
 import { Icon, type IconName } from './Icon'
@@ -134,13 +134,12 @@ const setTextStyle = (fn: (s: Draft<TextStyle>) => void) =>
     if (hasStyle(o)) fn(o.style)
   })
 
-/** 種類を絞って1つのオブジェクトを書き換える */
-const edit = <T extends SlideObject>(obj: T, fn: (o: Draft<T>) => void) =>
-  updateObjects([obj.id], (o) => {
-    if (o.type === obj.type) fn(o as Draft<T>)
-  })
-
 // ── 種類ごとの設定 ──
+
+const FITS: { v: ImageObject['fit']; label: string }[] = [
+  { v: 'cover', label: '枠いっぱい' },
+  { v: 'contain', label: '全体を表示' },
+]
 
 const ENDS: { v: LineEnd; label: string }[] = [
   { v: 'none', label: 'なし' },
@@ -152,19 +151,19 @@ function LineSection({ obj }: { obj: LineObject }) {
   return (
     <>
       <Section title="線">
-        <Swatches value={obj.stroke} allowTransparent={false} onPick={(c) => edit(obj, (o) => { o.stroke = c })} />
+        <Swatches value={obj.stroke} allowTransparent={false} onPick={(c) => updateOne(obj.id, obj.type, (o) => { o.stroke = c })} />
         <div className="text-row">
           <div className="nums one">
-            <NumberField label="太さ" value={obj.strokeWidth} onCommit={(v) => edit(obj, (o) => { o.strokeWidth = Math.max(1, v) })} />
+            <NumberField label="太さ" value={obj.strokeWidth} onCommit={(v) => updateOne(obj.id, obj.type, (o) => { o.strokeWidth = Math.max(1, v) })} />
           </div>
         </div>
-        <Toggle label="破線" on={obj.dashed} onChange={(v) => edit(obj, (o) => { o.dashed = v })} />
+        <Toggle label="破線" on={obj.dashed} onChange={(v) => updateOne(obj.id, obj.type, (o) => { o.dashed = v })} />
       </Section>
       <Section title="始点">
-        <Seg value={obj.start} options={ENDS} onPick={(v) => edit(obj, (o) => { o.start = v })} />
+        <Seg value={obj.start} options={ENDS} onPick={(v) => updateOne(obj.id, obj.type, (o) => { o.start = v })} />
       </Section>
       <Section title="終点">
-        <Seg value={obj.end} options={ENDS} onPick={(v) => edit(obj, (o) => { o.end = v })} />
+        <Seg value={obj.end} options={ENDS} onPick={(v) => updateOne(obj.id, obj.type, (o) => { o.end = v })} />
       </Section>
     </>
   )
@@ -175,7 +174,7 @@ function CodeSection({ obj }: { obj: CodeObject }) {
     <Section title="コード">
       <label className="select">
         <span>言語</span>
-        <select value={obj.language} onChange={(e) => edit(obj, (o) => { o.language = e.target.value })}>
+        <select value={obj.language} onChange={(e) => updateOne(obj.id, obj.type, (o) => { o.language = e.target.value })}>
           {LANGUAGES.map((l) => (
             <option key={l.id} value={l.id}>
               {l.label}
@@ -187,13 +186,13 @@ function CodeSection({ obj }: { obj: CodeObject }) {
       <Seg
         value={obj.theme}
         options={[{ v: 'dark', label: 'ダーク' }, { v: 'light', label: 'ライト' }]}
-        onPick={(v) => edit(obj, (o) => { o.theme = v })}
+        onPick={(v) => updateOne(obj.id, obj.type, (o) => { o.theme = v })}
       />
       <div className="nums" style={{ marginTop: 8 }}>
-        <NumberField label="pt" value={obj.fontSize} onCommit={(v) => edit(obj, (o) => { o.fontSize = Math.max(8, v) })} />
-        <NumberField label="R" value={obj.radius} onCommit={(v) => edit(obj, (o) => { o.radius = Math.max(0, v) })} />
+        <NumberField label="pt" value={obj.fontSize} onCommit={(v) => updateOne(obj.id, obj.type, (o) => { o.fontSize = Math.max(8, v) })} />
+        <NumberField label="R" value={obj.radius} onCommit={(v) => updateOne(obj.id, obj.type, (o) => { o.radius = Math.max(0, v) })} />
       </div>
-      <Toggle label="行番号" on={obj.lineNumbers} onChange={(v) => edit(obj, (o) => { o.lineNumbers = v })} />
+      <Toggle label="行番号" on={obj.lineNumbers} onChange={(v) => updateOne(obj.id, obj.type, (o) => { o.lineNumbers = v })} />
     </Section>
   )
 }
@@ -220,10 +219,10 @@ function TableSection({ obj }: { obj: TableObject }) {
         <Stepper label="行" count={obj.rows.length} onAdd={() => addTableRow(obj.id)} onRemove={() => removeTableRow(obj.id)} />
         <Stepper label="列" count={obj.cols.length} onAdd={() => addTableCol(obj.id)} onRemove={() => removeTableCol(obj.id)} />
       </div>
-      <Toggle label="1行目を見出しにする" on={obj.header} onChange={(v) => edit(obj, (o) => { o.header = v })} />
+      <Toggle label="1行目を見出しにする" on={obj.header} onChange={(v) => updateOne(obj.id, obj.type, (o) => { o.header = v })} />
       {obj.header && (
         <div style={{ marginTop: 8 }}>
-          <Swatches value={obj.headerFill} onPick={(c) => edit(obj, (o) => { o.headerFill = c })} />
+          <Swatches value={obj.headerFill} onPick={(c) => updateOne(obj.id, obj.type, (o) => { o.headerFill = c })} />
         </div>
       )}
       <p className="hint">ダブルクリックでセルを編集。Tab で次のセル、Enter で下のセル</p>
@@ -241,13 +240,13 @@ const KINDS: { v: ChartKind; label: string }[] = [
 function ChartSection({ obj }: { obj: ChartObject }) {
   return (
     <Section title="グラフ">
-      <Seg value={obj.kind} options={KINDS} onPick={(v) => edit(obj, (o) => { o.kind = v })} />
+      <Seg value={obj.kind} options={KINDS} onPick={(v) => updateOne(obj.id, obj.type, (o) => { o.kind = v })} />
       <button className="wide-btn" onClick={() => useEditor.setState({ dataEditorId: obj.id })}>
         <Icon name="table" size={15} />
         データを編集
       </button>
-      <Toggle label="凡例" on={obj.legend} onChange={(v) => edit(obj, (o) => { o.legend = v })} />
-      <Toggle label={isPieKind(obj.kind) ? '割合を表示' : '数値を表示'} on={obj.values} onChange={(v) => edit(obj, (o) => { o.values = v })} />
+      <Toggle label="凡例" on={obj.legend} onChange={(v) => updateOne(obj.id, obj.type, (o) => { o.legend = v })} />
+      <Toggle label={isPieKind(obj.kind) ? '割合を表示' : '数値を表示'} on={obj.values} onChange={(v) => updateOne(obj.id, obj.type, (o) => { o.values = v })} />
     </Section>
   )
 }
@@ -316,10 +315,7 @@ function ObjectPanel({ objs }: { objs: SlideObject[] }) {
 
       {!multi && first.type === 'image' && (
         <Section title="画像の収め方">
-          <div className="seg">
-            <button className={first.fit === 'cover' ? 'is-on' : undefined} onClick={() => updateSelected((o) => { if (o.type === 'image') o.fit = 'cover' })}>枠いっぱい</button>
-            <button className={first.fit === 'contain' ? 'is-on' : undefined} onClick={() => updateSelected((o) => { if (o.type === 'image') o.fit = 'contain' })}>全体を表示</button>
-          </div>
+          <Seg value={first.fit} options={FITS} onPick={(v) => updateOne(first.id, 'image', (o) => { o.fit = v })} />
         </Section>
       )}
 

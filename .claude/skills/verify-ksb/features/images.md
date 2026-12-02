@@ -15,8 +15,9 @@ Pictures are stored once as assets (bytes plus MIME type) and placed as image ob
 ## Driving it with ksb.mjs
 
 - **Pick.** `drive image` writes a 3×2 PNG into the evidence directory and clicks an empty spot of the slide. It then presses `i`, catches the `filechooser` event, and sets the file. Proof: an `image` object with an `assetId` is stored, its `w / h` is exactly 1.5, and `.canvas img` renders.
+- **Fit.** With the new picture still selected, click `全体を表示` in `.ctx`. Proof: the stored `fit` changes to `contain`.
 
 ## Gotchas
 
-- Paste and drop, fit and radius, and the asset's survival through save and reopen are not in a journey yet.
+- Paste and drop, radius, and the asset's survival through save and reopen are not in a journey yet.
 - The picker is a plain `<input type=file>` created on demand, so the journey must start waiting for `filechooser` before pressing `i`.

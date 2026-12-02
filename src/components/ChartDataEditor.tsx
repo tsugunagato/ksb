@@ -2,7 +2,7 @@ import { useEffect, useState, type ClipboardEvent, type KeyboardEvent } from 're
 import { isPieKind, type ChartObject } from '../model/types'
 import { chartColor } from '../model/factory'
 import { currentSlide, useEditor } from '../store/store'
-import { updateObjects } from '../store/actions'
+import { updateOne } from '../store/actions'
 import { Icon } from './Icon'
 
 /**
@@ -66,8 +66,7 @@ function Editor({ chart }: { chart: ChartObject }) {
       color: colors[j] ?? chartColor(j),
       values: grid.slice(1).map((row) => parseNum(row[j + 1] ?? '')),
     }))
-    updateObjects([chart.id], (o) => {
-      if (o.type !== 'chart') return
+    updateOne(chart.id, 'chart', (o) => {
       o.labels = labels
       o.series = series
     })

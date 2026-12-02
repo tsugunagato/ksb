@@ -259,6 +259,9 @@ export const JOURNEYS = {
       const img = objectsOf(await state(page)).find((o) => o.type === 'image')
       expect(!!img?.assetId, `image object stored with an asset id (${img?.assetId})`)
       expect(img.w / img.h === 1.5, `aspect ratio kept from the 3×2 picture (${img.w}×${img.h})`)
+      await page.locator('.ctx').getByRole('button', { name: '全体を表示', exact: true }).click()
+      const fitted = objectsOf(await state(page)).find((o) => o.id === img.id)
+      expect(fitted.fit === 'contain', `fit switched from ${img.fit} to ${fitted.fit}`)
       await shot('image')
     },
   },

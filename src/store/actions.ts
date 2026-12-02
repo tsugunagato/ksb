@@ -58,6 +58,12 @@ export const updateObjects = (ids: string[], fn: (o: Draft<SlideObject>) => void
   })
 }
 
+/** 種類を確かめてから、1つのオブジェクトを書き換える */
+export const updateOne = <K extends SlideObject['type']>(id: string, type: K, fn: (o: Draft<Extract<SlideObject, { type: K }>>) => void) =>
+  updateObjects([id], (o) => {
+    if (o.type === type) fn(o as Draft<Extract<SlideObject, { type: K }>>)
+  })
+
 export const updateSelected = (fn: (o: Draft<SlideObject>) => void) => updateObjects(get().selection, fn)
 
 export const deleteSelection = () => {
@@ -338,25 +344,20 @@ export const insertCode = () => {
 
 // ── 表の行と列 ──
 
-const updateTable = (id: string, fn: (t: Draft<Extract<SlideObject, { type: 'table' }>>) => void) =>
-  updateObjects([id], (o) => {
-    if (o.type === 'table') fn(o)
-  })
-
 export const addTableRow = (id: string, at?: number) =>
-  updateTable(id, (t) => {
+  updateOne(id, 'table', (t) => {
     const i = at ?? t.rows.length
     t.rows.splice(i, 0, t.cols.map(() => ''))
   })
 
 export const removeTableRow = (id: string, at?: number) =>
-  updateTable(id, (t) => {
+  updateOne(id, 'table', (t) => {
     if (t.rows.length <= 1) return
     t.rows.splice(at ?? t.rows.length - 1, 1)
   })
 
 export const addTableCol = (id: string, at?: number) =>
-  updateTable(id, (t) => {
+  updateOne(id, 'table', (t) => {
     const i = at ?? t.cols.length
     const n = t.cols.length + 1
     // 既存の列を少しずつ狭めて、新しい列に平均の幅を割り当てる
@@ -366,7 +367,7 @@ export const addTableCol = (id: string, at?: number) =>
   })
 
 export const removeTableCol = (id: string, at?: number) =>
-  updateTable(id, (t) => {
+  updateOne(id, 'table', (t) => {
     if (t.cols.length <= 1) return
     const i = at ?? t.cols.length - 1
     const [gone] = t.cols.splice(i, 1)
