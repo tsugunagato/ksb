@@ -137,6 +137,14 @@ export interface KsbDocument {
   slides: Slide[]
 }
 
+/** どのスライドにあっても、IDでオブジェクトを探す（immer の下書きにもそのまま使える） */
+export const findObject = <S extends { objects: { id: string }[] }>(slides: S[], id: string): S['objects'][number] | undefined => {
+  for (const s of slides) {
+    const o = s.objects.find((x) => x.id === id)
+    if (o) return o
+  }
+}
+
 /** 画像などのバイナリ。文書本体とは別に持ち、.ksb の assets/ に入る */
 export interface Asset {
   id: string

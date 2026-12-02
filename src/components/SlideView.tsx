@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import type { Asset, Slide, SlideObject, TextStyle } from '../model/types'
-import { SLIDE_H, SLIDE_W, isAutoHeight, isEditable } from '../model/types'
+import { SLIDE_H, SLIDE_W, findObject, isAutoHeight, isEditable } from '../model/types'
 import { patchSilently, useEditor } from '../store/store'
 import { finishEditing } from '../store/editing'
 import { CodeView } from './objects/CodeView'
@@ -163,10 +163,8 @@ function ObjectView({ obj, asset, editing, interactive }: ObjectProps) {
 
 const setHeight = (id: string, h: number) =>
   patchSilently((d) => {
-    for (const s of d.slides) {
-      const o = s.objects.find((x) => x.id === id)
-      if (o) o.h = Math.round(h)
-    }
+    const o = findObject(d.slides, id)
+    if (o) o.h = Math.round(h)
   })
 
 interface SlideViewProps {

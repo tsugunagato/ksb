@@ -1,7 +1,4 @@
-import { hasText, type SlideObject } from '../model/types'
-import type { Draft } from 'immer'
-
-type SlideObjectDraft = Draft<SlideObject>
+import { findObject, hasText } from '../model/types'
 import { commit, currentSlide, useEditor } from './store'
 
 /** 文字編集の確定。空になった文字ボックスは消す */
@@ -24,13 +21,10 @@ export const finishEditing = (id: string, text: string) => {
   if (editingId === id) useEditor.setState({ editingId: null })
 }
 
-const findDraft = (d: { slides: { objects: { id: string }[] }[] }, id: string) =>
-  d.slides.flatMap((s) => s.objects).find((o) => o.id === id)
-
 /** コードの編集を確定 */
 export const finishCode = (id: string, code: string) => {
   commit((d) => {
-    const o = findDraft(d, id) as SlideObjectDraft | undefined
+    const o = findObject(d.slides, id)
     if (o?.type === 'code' && o.code !== code) o.code = code
   })
   const s = useEditor.getState()
@@ -40,7 +34,7 @@ export const finishCode = (id: string, code: string) => {
 /** 表のセルの文字を確定 */
 export const setCell = (id: string, row: number, col: number, text: string) =>
   commit((d) => {
-    const o = findDraft(d, id) as SlideObjectDraft | undefined
+    const o = findObject(d.slides, id)
     if (o?.type === 'table' && o.rows[row] && o.rows[row][col] !== text) o.rows[row][col] = text
   })
 

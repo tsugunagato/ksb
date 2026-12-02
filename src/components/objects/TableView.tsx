@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import type { TableObject } from '../../model/types'
+import { findObject, type TableObject } from '../../model/types'
 import { useEditor } from '../../store/store'
 import { moveCell, setCell } from '../../store/editing'
 import { addTableRow } from '../../store/actions'
@@ -52,7 +52,7 @@ function CellEditor({ id, row, col, initial, onResize }: CellEditorProps) {
       onKeyDown={(e) => {
         e.stopPropagation()
         if (e.nativeEvent.isComposing) return
-        const table = useEditor.getState().doc.slides.flatMap((s) => s.objects).find((o) => o.id === id)
+        const table = findObject(useEditor.getState().doc.slides, id)
         if (table?.type !== 'table') return
         const rows = table.rows.length
         const cols = table.cols.length
