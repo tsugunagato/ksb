@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import type { Rect, SlideObject } from '../model/types'
-import { SLIDE_H, SLIDE_W, isAutoHeight, isEditable, lineBox, lineEnds } from '../model/types'
-import { createLine, createShape, createText } from '../model/factory'
+import { SLIDE_H, SLIDE_W, isAutoHeight, isEditable } from '../model/types'
+import { createShape, createText } from '../model/factory'
 import { boundsOf, intersects, normalizeRect } from '../lib/geometry'
-import { snapMove, snapPoint, snapResize, type Edges, type Guide } from '../lib/snap'
-import { bindPoint, findBind, type BindHit } from '../lib/connectors'
+import type { Guide } from '../lib/snap'
+import { findBind, type BindHit, type Point } from '../lib/connectors'
+import { drawFrame, endpointFrame, finishLine, moveFrame, placeEnd, resizeFrame, type ResizeHandle } from '../lib/gestures'
 import { beginTx, currentSlide, endTx, liveTx, useEditor, type DrawTool } from '../store/store'
 import {
   addImageFiles, addObjects, clearSelection, expandGroup, select, setTool, startEditing, toggleSelect,
@@ -15,19 +16,11 @@ import { Overlay, type Draft } from './Overlay'
 
 /** スライドの周りに空けておく余白（浮かぶUIと重ならないように） */
 const PAD = { top: 76, right: 292, bottom: 128, left: 88 }
-const SNAP_PX = 6
 const DRAG_START_PX = 3
 
-type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'p1' | 'p2'
-type Point = { x: number; y: number }
+type Handle = ResizeHandle | 'p1' | 'p2'
 
-/** Shift を押しながら線を引くと、45°刻みにそろえる */
-const snapAngle = (o: Point, p: Point): Point => {
-  const step = Math.PI / 4
-  const a = Math.round(Math.atan2(p.y - o.y, p.x - o.x) / step) * step
-  const len = Math.hypot(p.x - o.x, p.y - o.y)
-  return { x: Math.round(o.x + Math.cos(a) * len), y: Math.round(o.y + Math.sin(a) * len) }
-}
+const keysOf = (e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => ({ shift: e.shiftKey, free: e.metaKey || e.ctrlKey })
 
 const cellOf = (el: HTMLElement) => {
   const v = el.closest<HTMLElement>('[data-cell]')?.dataset.cell
@@ -99,8 +92,6 @@ export function Stage() {
     return { x: (e.clientX - r.left) / scaleRef.current, y: (e.clientY - r.top) / scaleRef.current }
   }
 
-  const frame = { w: SLIDE_W, h: SLIDE_H }
-
   // ── 移動 ──
   const startMove = (e0: RPointerEvent) => {
     const p0 = toSlide(e0)
@@ -116,25 +107,15 @@ export function Stage() {
     onWindowDrag(
       (e) => {
         const p = toSlide(e)
-        let dx = Math.round(p.x - p0.x)
-        let dy = Math.round(p.y - p0.y)
+        const px = Math.round(p.x - p0.x)
+        const py = Math.round(p.y - p0.y)
         if (!started) {
-          if (Math.hypot(dx, dy) * scaleRef.current < DRAG_START_PX) return
+          if (Math.hypot(px, py) * scaleRef.current < DRAG_START_PX) return
           started = true
           beginTx()
           setGesture('move')
         }
-        const lockX = e.shiftKey && Math.abs(dy) > Math.abs(dx)
-        const lockY = e.shiftKey && !lockX
-        if (lockX) dx = 0
-        if (lockY) dy = 0
-        let found: Guide[] = []
-        if (!e.metaKey && !e.ctrlKey) {
-          const r = snapMove({ ...box0, x: box0.x + dx, y: box0.y + dy }, others, frame, SNAP_PX / scaleRef.current)
-          if (!lockX) dx += r.dx
-          if (!lockY) dy += r.dy
-          found = r.guides.filter((g) => !(lockX && g.axis === 'x') && !(lockY && g.axis === 'y'))
-        }
+        const { dx, dy, guides } = moveFrame(box0, others, px, py, keysOf(e), scaleRef.current)
         liveTx((d) => {
           const s = d.slides.find((x) => x.id === get().slideId)!
           for (const o of s.objects) {
@@ -145,7 +126,7 @@ export function Stage() {
             }
           }
         })
-        setGuides(found)
+        setGuides(guides)
       },
       () => {
         if (started) endTx()
@@ -156,20 +137,13 @@ export function Stage() {
   }
 
   // ── リサイズ（1つ選択時のみ） ──
-  const startResize = (handle: Handle, e0: RPointerEvent) => {
+  const startResize = (handle: ResizeHandle, e0: RPointerEvent) => {
     const id = get().selection[0]
     const obj = currentSlide().objects.find((o) => o.id === id)
     if (!obj) return
     const p0 = toSlide(e0)
     const r0: Rect = { x: obj.x, y: obj.y, w: obj.w, h: obj.h }
     const others = currentSlide().objects.filter((o) => o.id !== id)
-    const edges: Edges = {
-      left: handle.includes('w'),
-      right: handle.includes('e'),
-      top: handle.startsWith('n'),
-      bottom: handle.startsWith('s'),
-    }
-    const corner = handle.length === 2
     beginTx()
     setGesture('resize')
 
@@ -178,40 +152,17 @@ export function Stage() {
         const p = toSlide(e)
         const dx = Math.round(p.x - p0.x)
         const dy = Math.round(p.y - p0.y)
-        let r: Rect = { ...r0 }
-        if (edges.left) { r.x = r0.x + dx; r.w = r0.w - dx }
-        if (edges.right) r.w = r0.w + dx
-        if (edges.top) { r.y = r0.y + dy; r.h = r0.h - dy }
-        if (edges.bottom) r.h = r0.h + dy
-
-        const keepRatio = corner && (e.shiftKey || obj.type === 'image')
-        let found: Guide[] = []
-        if (keepRatio) {
-          const ratio = r0.w / r0.h
-          if (Math.abs(r.w - r0.w) / r0.w > Math.abs(r.h - r0.h) / r0.h) r.h = r.w / ratio
-          else r.w = r.h * ratio
-          if (edges.left) r.x = r0.x + r0.w - r.w
-          if (edges.top) r.y = r0.y + r0.h - r.h
-        } else if (!e.metaKey && !e.ctrlKey) {
-          const s = snapResize(r, edges, others, frame, SNAP_PX / scaleRef.current)
-          r = s.rect
-          found = s.guides
-        }
-        // 最小サイズ
-        const MIN = 8
-        if (r.w < MIN) { if (edges.left) r.x -= MIN - r.w; r.w = MIN }
-        if (r.h < MIN) { if (edges.top) r.y -= MIN - r.h; r.h = MIN }
-
+        const { rect, guides } = resizeFrame(r0, handle, obj.type === 'image', others, dx, dy, keysOf(e), scaleRef.current)
         liveTx((d) => {
           const o = d.slides.find((x) => x.id === get().slideId)!.objects.find((x) => x.id === id)!
-          o.x = Math.round(r.x)
-          o.w = Math.round(r.w)
+          o.x = rect.x
+          o.w = rect.w
           if (!isAutoHeight(o)) {
-            o.y = Math.round(r.y)
-            o.h = Math.round(r.h)
+            o.y = rect.y
+            o.h = rect.h
           }
         })
-        setGuides(found)
+        setGuides(guides)
       },
       () => {
         endTx()
@@ -219,23 +170,6 @@ export function Stage() {
         setGesture(null)
       },
     )
-  }
-
-  /** 線の端を、Shift なら角度に、⌘ を押していなければほかのオブジェクトに吸い付ける */
-  const snapEnd = (from: Point | null, p: Point, e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }, others: SlideObject[]) => {
-    if (from && e.shiftKey) return { ...snapAngle(from, p), guides: [] as Guide[] }
-    if (e.metaKey || e.ctrlKey) return { x: Math.round(p.x), y: Math.round(p.y), guides: [] as Guide[] }
-    const r = snapPoint(p, others, frame, SNAP_PX / scaleRef.current)
-    return { x: Math.round(r.x), y: Math.round(r.y), guides: r.guides }
-  }
-
-  /** 線の端の行き先：図形の上ならつなぐ、そうでなければ吸い付けるだけ */
-  const placeEnd = (from: Point, raw: Point, e: PointerEvent | RPointerEvent, exclude: Set<string>) => {
-    const objs = currentSlide().objects
-    const hit = e.metaKey || e.ctrlKey ? null : findBind(raw, objs, exclude, from, scaleRef.current)
-    if (hit) return { point: hit.point, hit, guides: [] as Guide[] }
-    const p = snapEnd(from, raw, e, objs.filter((o) => !exclude.has(o.id)))
-    return { point: { x: p.x, y: p.y }, hit: null, guides: p.guides }
   }
 
   // ── 線の端をつかんで動かす ──
@@ -250,12 +184,7 @@ export function Stage() {
         // もう一方の端は、相手の図形に合わせて動くことがあるので、毎回いまの位置を読む
         const line = currentSlide().objects.find((o) => o.id === id)
         if (line?.type !== 'line') return
-        const ends = lineEnds(line)
-        const other = which === 'p1' ? { x: ends.x2, y: ends.y2 } : { x: ends.x1, y: ends.y1 }
-        const otherBind = which === 'p1' ? line.endBind : line.startBind
-        const exclude = new Set([id, ...(otherBind ? [otherBind.id] : [])])
-        const { point, hit, guides } = placeEnd(other, toSlide(e), e, exclude)
-        const box = which === 'p1' ? lineBox(point, other) : lineBox(other, point)
+        const { box, hit, guides } = endpointFrame(line, which, toSlide(e), currentSlide().objects, keysOf(e), scaleRef.current)
         liveTx((d) => {
           const o = d.slides.find((x) => x.id === get().slideId)!.objects.find((x) => x.id === id)
           if (o?.type !== 'line') return
@@ -303,19 +232,17 @@ export function Stage() {
   // ── 線を引く（始点・終点が図形の上なら、その図形につなぐ） ──
   const startLine = (e0: RPointerEvent) => {
     const raw0 = toSlide(e0)
-    const first = placeEnd(raw0, raw0, e0, new Set())
+    const first = placeEnd(raw0, raw0, currentSlide().objects, new Set(), keysOf(e0), scaleRef.current)
     const startHit = first.hit
     let start = first.point
     let end: Point | null = null
     let endHit: BindHit | null = null
     onWindowDrag(
       (e) => {
-        const exclude = new Set(startHit ? [startHit.id] : [])
-        const r = placeEnd(start, toSlide(e), e, exclude)
-        end = r.point
+        const r = drawFrame(start, startHit, toSlide(e), currentSlide().objects, keysOf(e), scaleRef.current)
+        start = r.start
+        end = r.end
         endHit = r.hit
-        // 始点が「自動」なら、終点の向きに合わせて辺を選び直す
-        if (startHit) start = bindPoint(startHit.rect, startHit.anchor, end)
         setDraft({ type: 'line', from: start, to: end })
         setConnect(endHit)
         setGuides(r.guides)
@@ -324,16 +251,7 @@ export function Stage() {
         setDraft(null)
         setGuides([])
         setConnect(null)
-        const b = end as Point | null
-        const small = !b || Math.hypot(b.x - start.x, b.y - start.y) * scaleRef.current < 6
-        const to = small ? { x: start.x + 400, y: start.y } : b
-        const hitB = small ? null : (endHit as BindHit | null)
-        addObjects([
-          createLine(start.x, start.y, to.x, to.y, {
-            ...(startHit && { startBind: { id: startHit.id, anchor: startHit.anchor } }),
-            ...(hitB && { endBind: { id: hitB.id, anchor: hitB.anchor } }),
-          }),
-        ])
+        addObjects([finishLine(start, end, startHit, endHit, scaleRef.current)])
         setTool('select')
       },
     )
