@@ -24,7 +24,7 @@ export const expandGroup = (id: string, slide: Slide = currentSlide()): string[]
   return slide.objects.filter((x) => x.groupId === o.groupId).map((x) => x.id)
 }
 
-export const select = (ids: string[]) => set({ selection: ids, editingId: null, editingCell: null })
+export const select = (ids: string[]) => set({ selection: ids, editing: null })
 
 export const toggleSelect = (id: string) => {
   const group = expandGroup(id)
@@ -34,12 +34,12 @@ export const toggleSelect = (id: string) => {
 }
 
 export const selectAll = () => select(currentSlide().objects.map((o) => o.id))
-export const clearSelection = () => set({ selection: [], editingId: null, editingCell: null })
-export const setTool = (tool: Tool) => set({ tool, editingId: null, editingCell: null })
+export const clearSelection = () => set({ selection: [], editing: null })
+export const setTool = (tool: Tool) => set({ tool, editing: null })
 export const startEditing = (id: string, cell: [number, number] | null = null) => {
   const obj = currentSlide().objects.find((o) => o.id === id)
   if (obj?.type === 'chart') return set({ dataEditorId: id, selection: [id] })
-  set({ editingId: id, selection: [id], editingCell: obj?.type === 'table' ? (cell ?? [0, 0]) : null })
+  set({ editing: { id, cell: obj?.type === 'table' ? (cell ?? [0, 0]) : null }, selection: [id] })
 }
 
 // ── オブジェクト ──
@@ -236,7 +236,7 @@ export const moveLayer = (kind: LayerMove) => {
 
 // ── スライド ──
 
-export const goToSlide = (id: string) => set({ slideId: id, selection: [], editingId: null, editingCell: null })
+export const goToSlide = (id: string) => set({ slideId: id, selection: [], editing: null })
 
 export const addSlide = (slide: Slide = createSlide()) => {
   const idx = get().doc.slides.findIndex((s) => s.id === get().slideId)

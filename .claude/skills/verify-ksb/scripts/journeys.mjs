@@ -11,7 +11,7 @@ export const state = (page) =>
   page.evaluate(async () => {
     const url = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/src/store/store.ts'))
     const s = (await import(url)).useEditor.getState()
-    return { doc: s.doc, slideId: s.slideId, selection: s.selection, editingId: s.editingId, tool: s.tool, presenting: s.presenting }
+    return { doc: s.doc, slideId: s.slideId, selection: s.selection, editingId: s.editing?.id ?? null, tool: s.tool, presenting: s.presenting }
   })
 
 const objectsOf = (st) => st.doc.slides.find((s) => s.id === st.slideId).objects

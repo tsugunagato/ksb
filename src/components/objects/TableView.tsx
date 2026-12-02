@@ -87,7 +87,7 @@ interface Props {
 }
 
 export function TableView({ obj, editing, onResize }: Props) {
-  const cell = useEditor((s) => (editing ? s.editingCell : null))
+  const cell = useEditor((s) => (editing ? (s.editing?.cell ?? null) : null))
   const s = obj.style
   const padY = Math.round(s.fontSize * 0.5)
   const padX = Math.round(s.fontSize * 0.7)

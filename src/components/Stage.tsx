@@ -49,7 +49,7 @@ const onWindowDrag = (move: (e: PointerEvent) => void, up: (e: PointerEvent) => 
 export function Stage() {
   const slide = useEditor((s) => currentSlide(s))
   const selection = useEditor((s) => s.selection)
-  const editingId = useEditor((s) => s.editingId)
+  const editingId = useEditor((s) => s.editing?.id ?? null)
   const tool = useEditor((s) => s.tool)
   const zoom = useEditor((s) => s.zoom)
 
@@ -410,7 +410,7 @@ export function Stage() {
       return startMarquee(e)
     }
     // 編集中の表やコードの中をクリックしたときは、編集を続ける（表なら別のセルへ）
-    if (id === get().editingId) {
+    if (id === get().editing?.id) {
       const cell = cellOf(target)
       if (cell) moveCell(...cell)
       return

@@ -6,7 +6,7 @@ const set = useEditor.setState
 const currentIndex = () => Math.max(0, get().doc.slides.findIndex((s) => s.id === get().slideId))
 
 export const startPresentation = (mode: 'fullscreen' | 'presenter', fromStart = false) =>
-  set({ presenting: mode, presentIndex: fromStart ? 0 : currentIndex(), editingId: null })
+  set({ presenting: mode, presentIndex: fromStart ? 0 : currentIndex(), editing: null })
 
 export const stopPresentation = () => {
   const { doc, presentIndex } = get()
@@ -52,6 +52,6 @@ export const handlePresentationKey = (e: KeyboardEvent) => {
 }
 
 export const exportPdf = () => {
-  set({ printing: true, selection: [], editingId: null })
+  set({ printing: true, selection: [], editing: null })
   showToast('印刷画面で「PDFに保存」を選んでください')
 }

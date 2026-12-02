@@ -23,9 +23,8 @@ export interface EditorState {
   slideId: string
   selection: string[]
   tool: Tool
-  editingId: string | null
-  /** 表の編集中のセル [行, 列] */
-  editingCell: [number, number] | null
+  /** 中身を編集中のオブジェクト。表なら編集中のセル [行, 列] も持つ */
+  editing: { id: string; cell: [number, number] | null } | null
   /** データを編集中のグラフ */
   dataEditorId: string | null
   /** レイアウトを選ぶ画面を開いているか */
@@ -50,8 +49,7 @@ export const useEditor = create<EditorState>(() => ({
   slideId: initialDoc.slides[0].id,
   selection: [],
   tool: 'select',
-  editingId: null,
-  editingCell: null,
+  editing: null,
   dataEditorId: null,
   layoutPicker: false,
   file: { handle: null, name: null, savedDoc: initialDoc },
@@ -76,7 +74,7 @@ const reconcile = (doc: KsbDocument): Partial<EditorState> => {
   return {
     slideId: slide.id,
     selection: s.selection.filter((id) => ids.has(id)),
-    editingId: s.editingId && ids.has(s.editingId) ? s.editingId : null,
+    editing: s.editing && ids.has(s.editing.id) ? s.editing : null,
     dataEditorId: s.dataEditorId && ids.has(s.dataEditorId) ? s.dataEditorId : null,
   }
 }
@@ -159,8 +157,7 @@ export const loadDocument = (doc: KsbDocument, assets: Record<string, Asset>, fi
     future: [],
     slideId: doc.slides[0].id,
     selection: [],
-    editingId: null,
-    editingCell: null,
+    editing: null,
     dataEditorId: null,
     tool: 'select',
   })
