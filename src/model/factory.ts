@@ -22,7 +22,9 @@ export const SWATCHES = [
 ]
 
 /** グラフの系列に順番に使う色 */
-export const CHART_COLORS = ['#6E56CF', '#F0457A', '#F5B94E', '#4FC48B', '#3B82F6', '#A99BEB', '#7B7887']
+const CHART_COLORS = ['#6E56CF', '#F0457A', '#F5B94E', '#4FC48B', '#3B82F6', '#A99BEB', '#7B7887']
+/** i 番目の系列（円グラフなら項目）の既定の色。色が足りなければ最初から繰り返す */
+export const chartColor = (i: number) => CHART_COLORS[i % CHART_COLORS.length]
 
 export const FONT_SANS = '"Zen Kaku Gothic New", "Inter", sans-serif'
 export const FONT_NUM = '"Inter", "Zen Kaku Gothic New", sans-serif'
@@ -129,8 +131,8 @@ export const createChart = (x: number, y: number, kind: ChartKind = 'bar', patch
   h: 640,
   labels: ['1月', '2月', '3月', '4月'],
   series: [
-    { name: '今年', color: CHART_COLORS[0], values: [32, 45, 41, 58] },
-    { name: '昨年', color: CHART_COLORS[1], values: [24, 30, 36, 40] },
+    { name: '今年', color: chartColor(0), values: [32, 45, 41, 58] },
+    { name: '昨年', color: chartColor(1), values: [24, 30, 36, 40] },
   ],
   legend: true,
   values: false,

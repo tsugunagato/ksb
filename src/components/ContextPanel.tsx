@@ -3,7 +3,7 @@ import type { Draft } from 'immer'
 import type {
   ChartKind, ChartObject, CodeObject, LineEnd, LineObject, SlideObject, TableObject, TextAlign, TextStyle, VAlign,
 } from '../model/types'
-import { hasStyle, isAutoHeight, isShape } from '../model/types'
+import { hasStyle, isAutoHeight, isShape, isPieKind } from '../model/types'
 import { SWATCHES } from '../model/factory'
 import { LANGUAGES } from '../lib/highlight'
 import { boundsOf } from '../lib/geometry'
@@ -247,7 +247,7 @@ function ChartSection({ obj }: { obj: ChartObject }) {
         データを編集
       </button>
       <Toggle label="凡例" on={obj.legend} onChange={(v) => edit(obj, (o) => { o.legend = v })} />
-      <Toggle label={obj.kind === 'pie' || obj.kind === 'donut' ? '割合を表示' : '数値を表示'} on={obj.values} onChange={(v) => edit(obj, (o) => { o.values = v })} />
+      <Toggle label={isPieKind(obj.kind) ? '割合を表示' : '数値を表示'} on={obj.values} onChange={(v) => edit(obj, (o) => { o.values = v })} />
     </Section>
   )
 }

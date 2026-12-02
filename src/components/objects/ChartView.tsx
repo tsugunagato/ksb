@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import type { ChartObject } from '../../model/types'
-import { CHART_COLORS } from '../../model/factory'
+import { isPieKind, type ChartObject } from '../../model/types'
+import { chartColor } from '../../model/factory'
 
 /** 目盛りをきりのいい数にする */
 const niceScale = (lo: number, hi: number, count = 5) => {
@@ -130,7 +130,7 @@ function Pie({ obj, w, h }: { obj: ChartObject; w: number; h: number }) {
         const start = a0
         a0 = a1
         if (v <= 0) return null
-        const color = CHART_COLORS[i % CHART_COLORS.length]
+        const color = chartColor(i)
         const large = a1 - start > Math.PI ? 1 : 0
         const full = v / total > 0.9999
         const [x0, y0] = at(start, r)
@@ -162,9 +162,9 @@ function Pie({ obj, w, h }: { obj: ChartObject; w: number; h: number }) {
 
 export function ChartView({ obj }: { obj: ChartObject }) {
   const fs = obj.style.fontSize
-  const pie = obj.kind === 'pie' || obj.kind === 'donut'
+  const pie = isPieKind(obj.kind)
   const legendItems = pie
-    ? obj.labels.map((name, i) => ({ name, color: CHART_COLORS[i % CHART_COLORS.length] }))
+    ? obj.labels.map((name, i) => ({ name, color: chartColor(i) }))
     : obj.series.map((s) => ({ name: s.name, color: s.color }))
   const showLegend = obj.legend && legendItems.length > 0
   const lh = showLegend ? fs * 1.8 : 0

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
-import type { ChartObject } from '../model/types'
-import { CHART_COLORS } from '../model/factory'
+import { isPieKind, type ChartObject } from '../model/types'
+import { chartColor } from '../model/factory'
 import { currentSlide, useEditor } from '../store/store'
 import { updateObjects } from '../store/actions'
 import { Icon } from './Icon'
@@ -28,7 +28,7 @@ function Editor({ chart }: { chart: ChartObject }) {
   const [colors, setColors] = useState(() => chart.series.map((s) => s.color))
   const rows = grid.length
   const cols = grid[0].length
-  const pie = chart.kind === 'pie' || chart.kind === 'donut'
+  const pie = isPieKind(chart.kind)
 
   const setCell = (r: number, c: number, v: string) =>
     setGrid((g) => g.map((row, ri) => (ri === r ? row.map((x, ci) => (ci === c ? v : x)) : row)))
@@ -36,7 +36,7 @@ function Editor({ chart }: { chart: ChartObject }) {
   const addRow = () => setGrid((g) => [...g, g[0].map(() => '')])
   const addCol = () => {
     setGrid((g) => g.map((row, ri) => [...row, ri === 0 ? `系列${row.length}` : '']))
-    setColors((cs) => [...cs, CHART_COLORS[cs.length % CHART_COLORS.length]])
+    setColors((cs) => [...cs, chartColor(cs.length)])
   }
   const removeRow = (r: number) => rows > 2 && setGrid((g) => g.filter((_, i) => i !== r))
   const removeCol = (c: number) => {
@@ -56,14 +56,14 @@ function Editor({ chart }: { chart: ChartObject }) {
     const next = Array.from({ length: height }, (_, ri) => Array.from({ length: width }, (_, ci) => grid[ri]?.[ci] ?? ''))
     block.forEach((line, dr) => line.forEach((v, dc) => (next[r + dr][c + dc] = v.trim())))
     setGrid(next)
-    setColors((cs) => Array.from({ length: width - 1 }, (_, i) => cs[i] ?? CHART_COLORS[i % CHART_COLORS.length]))
+    setColors((cs) => Array.from({ length: width - 1 }, (_, i) => cs[i] ?? chartColor(i)))
   }
 
   const done = () => {
     const labels = grid.slice(1).map((row) => row[0])
     const series = grid[0].slice(1).map((name, j) => ({
       name: name || `系列${j + 1}`,
-      color: colors[j] ?? CHART_COLORS[j % CHART_COLORS.length],
+      color: colors[j] ?? chartColor(j),
       values: grid.slice(1).map((row) => parseNum(row[j + 1] ?? '')),
     }))
     updateObjects([chart.id], (o) => {

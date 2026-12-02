@@ -73,6 +73,8 @@ export interface TableObject extends ObjectBase {
 }
 
 export type ChartKind = 'bar' | 'line' | 'pie' | 'donut'
+/** 項目ごとの割合を表すグラフ（系列ではなく項目に色を付ける） */
+export const isPieKind = (k: ChartKind) => k === 'pie' || k === 'donut'
 
 export interface ChartSeries {
   name: string
