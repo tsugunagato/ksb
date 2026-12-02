@@ -4,6 +4,8 @@ import { emptyDocument } from '../model/factory'
 import { decodeKsb, encodeKsb, KsbFormatError, usedAssetIds, type RawAsset } from '../lib/ksbFile'
 import { isDirty, loadDocument, showToast, useEditor } from './store'
 import { pickFiles } from '../lib/pickFiles'
+import type { ImageInfo } from '../lib/pptx'
+import { readImageSize } from './actions'
 
 const get = useEditor.getState
 const AUTOSAVE_KEY = 'ksb:autosave'
@@ -35,8 +37,8 @@ const writeTo = async (handle: FileSystemFileHandle, bytes: Uint8Array) => {
   await w.close()
 }
 
-const download = (bytes: Uint8Array, name: string) => {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }))
+const download = (bytes: Uint8Array, name: string, type = 'application/octet-stream') => {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }))
   const a = document.createElement('a')
   a.href = url
   a.download = name
@@ -76,6 +78,39 @@ export const save = async () => {
     showToast('保存しました')
   } catch {
     showToast('保存できませんでした')
+  }
+}
+
+// ── PowerPoint に書き出し ──
+
+const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+
+const dataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(r.result as string)
+    r.onerror = () => reject(r.error)
+    r.readAsDataURL(blob)
+  })
+
+/** 書き出しは保存とは別の扱い（未保存の変更の有無は変えない） */
+export const exportPptx = async () => {
+  const { doc, assets } = get()
+  try {
+    // pptxgenjs と変換処理は、書き出すときにだけ読み込む
+    const [{ default: Pptx }, { buildPptx }] = await Promise.all([import('pptxgenjs'), import('../lib/pptx')])
+    const images: Record<string, ImageInfo> = {}
+    for (const id of usedAssetIds(doc)) {
+      const a = assets[id]
+      if (!a) continue
+      const data = await dataUrl(new Blob([a.bytes as BlobPart], { type: a.mime }))
+      images[id] = { data, ...(await readImageSize(a.url)) }
+    }
+    const bytes = (await buildPptx(Pptx, doc, images).write({ outputType: 'uint8array' })) as Uint8Array
+    download(bytes, `${doc.title}.pptx`, PPTX_MIME)
+    showToast('PowerPointに書き出しました')
+  } catch {
+    showToast('PowerPointに書き出せませんでした')
   }
 }
 

@@ -297,7 +297,7 @@ export const setTitle = (title: string) =>
 
 // ── 画像 ──
 
-const readImageSize = (url: string) =>
+export const readImageSize = (url: string) =>
   new Promise<{ w: number; h: number }>((resolve, reject) => {
     const img = new Image()
     img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight })

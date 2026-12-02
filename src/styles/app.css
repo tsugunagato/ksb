@@ -51,7 +51,8 @@ button:disabled { cursor: default; opacity: .35; }
 .file-meta small.is-dirty { color: var(--accent); }
 
 /* 右上：操作 */
-.actions { top: 16px; right: 16px; display: flex; align-items: center; gap: 2px; padding: 4px; }
+/* ファイルメニューが設定パネルの下に隠れないよう、ほかの浮かぶ部品より上に置く */
+.actions { top: 16px; right: 16px; display: flex; align-items: center; gap: 2px; padding: 4px; z-index: 11; }
 .play {
   height: 32px; padding: 0 14px 0 12px; margin-left: 4px; border-radius: 9px;
   background: var(--text); color: var(--bg); display: inline-flex; align-items: center; gap: 7px; font-weight: 600;

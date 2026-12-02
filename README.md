@@ -55,6 +55,7 @@
 | 上書き保存 | Chrome／Edge では、開いたファイルにそのまま上書き保存。ほかのブラウザではダウンロード |
 | 自動保存 | 編集内容をブラウザ内に自動保存し、次に開いたときに復元 |
 | PDF 書き出し | 印刷画面から「PDF に保存」で、1スライド1ページの PDF を作成 |
+| PowerPoint 書き出し | .pptx をダウンロード。文字・図形・線・表・グラフ・コード・画像は PowerPoint や Keynote で編集できるオブジェクトになる。発表者ノートと背景色も入る |
 | ドラッグ＆ドロップで開く | .ksb ファイルを画面に落とすと開く |
 
 ### 見た目
@@ -113,7 +114,7 @@ npm run dev
 | `npm run build` | 型チェックして `dist/` に書き出す |
 | `npm run typecheck` | 型チェックのみ |
 
-技術構成：TypeScript、React、Vite、zustand（状態管理）、immer（元に戻す）、fflate（ZIP）、idb-keyval（自動保存）、highlight.js（コードの色分け）。グラフは SVG で自前で描いている。
+技術構成：TypeScript、React、Vite、zustand（状態管理）、immer（元に戻す）、fflate（ZIP）、idb-keyval（自動保存）、highlight.js（コードの色分け）、pptxgenjs（PowerPoint 書き出し）。グラフは SVG で自前で描いている。
 
 ## GitHub Pages への公開
 
