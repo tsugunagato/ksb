@@ -9,7 +9,7 @@ One file per user-facing feature. Each says how a user reaches it, which journey
 | Charts | [charts.md](charts.md) | `chart` |
 | Lines and arrows attached to shapes | [connectors.md](connectors.md) | `connectors` |
 | Code blocks | [code-blocks.md](code-blocks.md) | `code-block` |
-| Saving and opening .ksb files | [files.md](files.md) | `file-save-open`, `discard-guard` |
+| Saving and opening .ksb files, PowerPoint export | [files.md](files.md) | `file-save-open`, `discard-guard`, `pptx-export` |
 | Images | [images.md](images.md) | `image` |
 | Presenting | [presenting.md](presenting.md) | `present` |
 

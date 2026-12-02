@@ -1,7 +1,9 @@
 // User journeys for the ksb verification harness. Each journey starts from the sample document
 // in a fresh browser context, drives the UI with mouse and keyboard, and checks the stored document.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { unzipSync, strFromU8 } from 'fflate'
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'
@@ -33,6 +35,37 @@ const drag = async (page, from, to, { steps = 12, hold = [] } = {}) => {
   await page.mouse.up()
   for (const k of hold) await page.keyboard.up(k)
 }
+
+/** Type into the selection's X / Y / W / H fields in the context panel. */
+const place = async (page, fields) => {
+  for (const [label, v] of Object.entries(fields)) {
+    const input = page.locator('.ctx label.num').filter({ has: page.locator('span', { hasText: new RegExp(`^${label}$`) }) }).first().locator('input')
+    await input.fill(String(v))
+    await input.press('Enter')
+  }
+}
+
+/** The ImageInfo map the app's PowerPoint export builds: data URL plus natural size of every asset. */
+const imageInfos = (page) =>
+  page.evaluate(async () => {
+    const url = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/src/store/store.ts'))
+    const { assets } = (await import(url)).useEditor.getState()
+    const out = {}
+    for (const a of Object.values(assets)) {
+      const data = await new Promise((resolve) => {
+        const r = new FileReader()
+        r.onload = () => resolve(r.result)
+        r.readAsDataURL(new Blob([a.bytes], { type: a.mime }))
+      })
+      const img = new Image()
+      img.src = a.url
+      await img.decode()
+      out[a.id] = { data, w: img.naturalWidth, h: img.naturalHeight }
+    }
+    return out
+  })
+
+const PPTX_CHECK = fileURLToPath(new URL('./pptx-check.mjs', import.meta.url))
 
 const goSlide = (page, n) => page.locator('.film .thumb').nth(n - 1).click()
 const cards = (st) => objectsOf(st).filter((o) => o.type === 'rect' && o.w === 520)
@@ -263,6 +296,92 @@ export const JOURNEYS = {
       const fitted = objectsOf(await state(page)).find((o) => o.id === img.id)
       expect(fitted.fit === 'contain', `fit switched from ${img.fit} to ${fitted.fit}`)
       await shot('image')
+    },
+  },
+
+  'pptx-export': {
+    about: 'add a slide with table, bar and pie charts, code, arrow and image; export to PowerPoint; the download matches the document',
+    async run({ page, expect, shot, dir, log }) {
+      await goSlide(page, 2)
+      await page.getByTitle('スライドを追加').click()
+      await page.locator('.layout-item', { hasText: '白紙' }).click()
+      expect((await state(page)).doc.slides.length === 3, 'blank slide added as slide 3')
+
+      await page.getByTitle('表', { exact: true }).click()
+      await place(page, { X: 120, Y: 120, W: 820 })
+      await page.locator('.canvas td[data-cell="1,0"]').dblclick()
+      await page.keyboard.type('項目A')
+      await page.keyboard.press('Tab')
+      await page.keyboard.type('12')
+      await page.keyboard.press('Escape')
+
+      await page.getByTitle('グラフ', { exact: true }).click()
+      await place(page, { X: 1000, Y: 80, W: 820, H: 440 })
+      await page.locator('.ctx').getByRole('switch', { name: '数値を表示' }).click()
+
+      await page.getByTitle('グラフ', { exact: true }).click()
+      await page.locator('.ctx').getByRole('button', { name: '円', exact: true }).click()
+      await place(page, { X: 1000, Y: 560, W: 420, H: 420 })
+      await page.locator('.ctx').getByRole('switch', { name: '割合を表示' }).click()
+
+      await page.getByTitle('コード', { exact: true }).click()
+      await page.keyboard.type('\n// 書き出し')
+      await page.mouse.click(...(await toScreen(page, 60, 1040)))
+      const code = objectsOf(await state(page)).find((o) => o.type === 'code')
+      await page.mouse.click(...(await toScreen(page, code.x + 40, code.y + 20)))
+      await place(page, { X: 120, Y: 440, W: 820 })
+      await page.locator('.ctx').getByRole('switch', { name: '行番号' }).click()
+
+      await page.keyboard.press('l')
+      await drag(page, [560, 1000], [940, 820], { hold: [MOD] })
+      await page.keyboard.press('Escape')
+
+      const png = join(dir, 'pixel.png')
+      writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGP4z8AAQQxwFgBB0gX7h/C5SAAAAABJRU5ErkJggg==', 'base64'))
+      await page.mouse.click(...(await toScreen(page, 60, 1040)))
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('i')])
+      await chooser.setFiles(png)
+      await page.waitForFunction(() => document.querySelector('.canvas img') !== null)
+      await place(page, { X: 1460, Y: 640, W: 360, H: 240 })
+      await page.keyboard.press('Escape')
+
+      const st = await state(page)
+      const kinds = objectsOf(st).map((o) => (o.type === 'chart' ? `chart:${o.kind}` : o.type)).sort()
+      expect(JSON.stringify(kinds) === JSON.stringify(['chart:bar', 'chart:pie', 'code', 'image', 'line', 'table']), `slide 3 holds ${kinds}`)
+      const status = await page.locator('.file-meta small').textContent()
+
+      await page.getByTitle('ファイル', { exact: true }).click()
+      const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.menu-item', { hasText: 'PowerPointに書き出し' }).click()])
+      expect(download.suggestedFilename() === `${st.doc.title}.pptx`, `download named ${download.suggestedFilename()}`)
+      const file = join(dir, 'export.pptx')
+      await download.saveAs(file)
+      await page.getByText('PowerPointに書き出しました').waitFor()
+      expect((await page.locator('.file-meta small').textContent()) === status, `export leaves the file status as it was (${status})`)
+
+      // ksb's own rendering of each slide, next to the PowerPoint thumbnails the check renders
+      const thumbs = join(dir, 'thumbs')
+      mkdirSync(thumbs, { recursive: true })
+      await page.mouse.move(0, 0)
+      for (let n = 1; n <= st.doc.slides.length; n++) {
+        await goSlide(page, n)
+        await page.keyboard.press('Escape')
+        await page.locator('.canvas').screenshot({ path: join(thumbs, `ksb-slide-${n}.png`) })
+      }
+      await shot('exported')
+
+      const doc = (await state(page)).doc
+      writeFileSync(join(dir, 'doc.json'), JSON.stringify(doc, null, 2))
+      writeFileSync(join(dir, 'images.json'), JSON.stringify(await imageInfos(page)))
+      let out
+      let ok = true
+      try {
+        out = execFileSync(process.execPath, [PPTX_CHECK, `--doc=${join(dir, 'doc.json')}`, `--images=${join(dir, 'images.json')}`, `--pptx=${file}`, `--thumbs=${thumbs}`], { encoding: 'utf8' })
+      } catch (e) {
+        ok = false
+        out = `${e.stdout ?? ''}${e.stderr ?? ''}`
+      }
+      for (const line of out.trim().split('\n')) log(line)
+      expect(ok, 'pptx-check: the downloaded .pptx matches the document')
     },
   },
 
