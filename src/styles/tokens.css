@@ -1,0 +1,52 @@
+/* トンマナ「余白」：色・形・影はすべてここで決める */
+:root {
+  --font-ui: "Inter", "Zen Kaku Gothic New", system-ui, sans-serif;
+  --font-num: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --bg: #F6F6F4;
+  --dot: rgba(30, 28, 40, .09);
+  --float: rgba(255, 255, 255, .92);
+  --float-solid: #FFFFFF;
+  --line: rgba(30, 28, 40, .08);
+  --line-strong: rgba(30, 28, 40, .16);
+  --text: #1D1B26;
+  --muted: #7B7887;
+  --faint: #B0AEBA;
+  --accent: #6E56CF;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(110, 86, 207, .1);
+  --hover: rgba(30, 28, 40, .05);
+  --field: rgba(30, 28, 40, .05);
+  --guide: #F0457A;
+  --guide-ink: #FFFFFF;
+  --danger: #D93D5C;
+
+  --r-sm: 8px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --sh: 0 0 0 1px rgba(30, 28, 40, .05), 0 2px 4px rgba(30, 28, 40, .04), 0 12px 32px -6px rgba(30, 28, 40, .12);
+  --sh-slide: 0 0 0 1px rgba(30, 28, 40, .06), 0 18px 48px -12px rgba(30, 28, 40, .18);
+}
+
+:root[data-theme="dark"] {
+  --bg: #15141A;
+  --dot: rgba(255, 255, 255, .07);
+  --float: rgba(34, 32, 42, .92);
+  --float-solid: #22202A;
+  --line: rgba(255, 255, 255, .07);
+  --line-strong: rgba(255, 255, 255, .14);
+  --text: #EEEDF3;
+  --muted: #9895A6;
+  --faint: #5E5B6B;
+  --accent: #9E8CFF;
+  --accent-ink: #15141A;
+  --accent-soft: rgba(158, 140, 255, .15);
+  --hover: rgba(255, 255, 255, .06);
+  --field: rgba(255, 255, 255, .06);
+  --guide: #FF6B9A;
+  --danger: #FF6B85;
+
+  --sh: 0 0 0 1px rgba(255, 255, 255, .06), 0 12px 32px -6px rgba(0, 0, 0, .6);
+  --sh-slide: 0 0 0 1px rgba(255, 255, 255, .06), 0 24px 60px -12px rgba(0, 0, 0, .7);
+}

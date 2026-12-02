@@ -1,0 +1,166 @@
+import { create } from 'zustand'
+import { produce, type Draft } from 'immer'
+import type { Asset, KsbDocument, Slide } from '../model/types'
+import { sampleDocument } from '../model/factory'
+import { syncConnectors } from '../lib/connectors'
+
+export type Tool = 'select' | 'text' | 'rect' | 'ellipse' | 'line'
+export type DrawTool = Exclude<Tool, 'select'>
+export type Mutator = (d: Draft<KsbDocument>) => void
+
+export interface FileInfo {
+  handle: FileSystemFileHandle | null
+  name: string | null
+  /** 最後にファイルへ保存した時点の文書。現在の文書と違えば未保存 */
+  savedDoc: KsbDocument | null
+}
+
+export interface EditorState {
+  doc: KsbDocument
+  assets: Record<string, Asset>
+  past: KsbDocument[]
+  future: KsbDocument[]
+  slideId: string
+  selection: string[]
+  tool: Tool
+  editingId: string | null
+  /** 表の編集中のセル [行, 列] */
+  editingCell: [number, number] | null
+  /** データを編集中のグラフ */
+  dataEditorId: string | null
+  /** レイアウトを選ぶ画面を開いているか */
+  layoutPicker: boolean
+  file: FileInfo
+  presenting: null | 'fullscreen' | 'presenter'
+  presentIndex: number
+  toast: { id: number; text: string } | null
+  /** null ならウィンドウに合わせる */
+  zoom: number | null
+  printing: boolean
+}
+
+const HISTORY_LIMIT = 200
+const initialDoc = sampleDocument()
+
+export const useEditor = create<EditorState>(() => ({
+  doc: initialDoc,
+  assets: {},
+  past: [],
+  future: [],
+  slideId: initialDoc.slides[0].id,
+  selection: [],
+  tool: 'select',
+  editingId: null,
+  editingCell: null,
+  dataEditorId: null,
+  layoutPicker: false,
+  file: { handle: null, name: null, savedDoc: null },
+  presenting: null,
+  presentIndex: 0,
+  toast: null,
+  zoom: null,
+  printing: false,
+}))
+
+const get = useEditor.getState
+const set = useEditor.setState
+
+export const currentSlide = (s: EditorState = get()): Slide =>
+  s.doc.slides.find((sl) => sl.id === s.slideId) ?? s.doc.slides[0]
+
+/** 選択中・編集中のIDが文書から消えていたら外す */
+const reconcile = (doc: KsbDocument): Partial<EditorState> => {
+  const s = get()
+  const slide = doc.slides.find((sl) => sl.id === s.slideId) ?? doc.slides[0]
+  const ids = new Set(slide.objects.map((o) => o.id))
+  return {
+    slideId: slide.id,
+    selection: s.selection.filter((id) => ids.has(id)),
+    editingId: s.editingId && ids.has(s.editingId) ? s.editingId : null,
+    dataEditorId: s.dataEditorId && ids.has(s.dataEditorId) ? s.dataEditorId : null,
+  }
+}
+
+/** 変更を当てたあと、図形につながった線を追いかけさせる */
+const apply = (doc: KsbDocument, fn: Mutator) =>
+  produce(doc, (d) => {
+    fn(d)
+    syncConnectors(d, doc)
+  })
+
+/** 1回の操作として履歴に積む */
+export const commit = (fn: Mutator) => {
+  const { doc, past } = get()
+  const next = apply(doc, fn)
+  if (next === doc) return
+  set({ doc: next, past: [...past, doc].slice(-HISTORY_LIMIT), future: [], ...reconcile(next) })
+}
+
+/** 履歴に積まない書き換え（文字の高さの自動計測など、操作の結果として決まる値） */
+export const patchSilently = (fn: Mutator) => {
+  const { doc } = get()
+  const next = apply(doc, fn)
+  if (next !== doc) set({ doc: next })
+}
+
+// ドラッグなど、連続した変更を1回の操作にまとめる
+let txBase: KsbDocument | null = null
+export const beginTx = () => {
+  txBase = get().doc
+}
+export const liveTx = (fn: Mutator) => {
+  set({ doc: apply(get().doc, fn) })
+}
+export const endTx = () => {
+  const { doc, past } = get()
+  if (txBase && txBase !== doc) set({ past: [...past, txBase].slice(-HISTORY_LIMIT), future: [] })
+  txBase = null
+}
+
+export const undo = () => {
+  const { doc, past, future } = get()
+  const prev = past.at(-1)
+  if (!prev) return
+  set({ doc: prev, past: past.slice(0, -1), future: [doc, ...future], ...reconcile(prev) })
+}
+
+export const redo = () => {
+  const { doc, past, future } = get()
+  const next = future[0]
+  if (!next) return
+  set({ doc: next, past: [...past, doc], future: future.slice(1), ...reconcile(next) })
+}
+
+export const loadDocument = (doc: KsbDocument, assets: Record<string, Asset>, file: FileInfo) => {
+  Object.values(get().assets).forEach((a) => URL.revokeObjectURL(a.url))
+  set({
+    doc,
+    assets,
+    file,
+    past: [],
+    future: [],
+    slideId: doc.slides[0].id,
+    selection: [],
+    editingId: null,
+    editingCell: null,
+    dataEditorId: null,
+    tool: 'select',
+  })
+}
+
+export const addAsset = (bytes: Uint8Array, mime: string, id = crypto.randomUUID()): Asset => {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }))
+  const asset: Asset = { id, mime, bytes, url }
+  set({ assets: { ...get().assets, [id]: asset } })
+  return asset
+}
+
+let toastSeq = 0
+let toastTimer: number | undefined
+export const showToast = (text: string) => {
+  window.clearTimeout(toastTimer)
+  set({ toast: { id: ++toastSeq, text } })
+  toastTimer = window.setTimeout(() => set({ toast: null }), 2400)
+}
+
+export const isDirty = (s: EditorState) => s.file.savedDoc !== s.doc

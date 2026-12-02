@@ -1,0 +1,187 @@
+export const SLIDE_W = 1920
+export const SLIDE_H = 1080
+
+export type TextAlign = 'left' | 'center' | 'right'
+export type VAlign = 'top' | 'middle' | 'bottom'
+
+export interface TextStyle {
+  fontFamily: string
+  fontSize: number
+  fontWeight: number
+  color: string
+  align: TextAlign
+  vAlign: VAlign
+  lineHeight: number
+}
+
+interface ObjectBase {
+  id: string
+  x: number
+  y: number
+  w: number
+  h: number
+  /** 同じ値を持つオブジェクトは1つのグループとして扱う */
+  groupId?: string
+}
+
+export interface TextObject extends ObjectBase {
+  type: 'text'
+  text: string
+  style: TextStyle
+}
+
+export interface ShapeObject extends ObjectBase {
+  type: 'rect' | 'ellipse'
+  fill: string
+  stroke: string | null
+  strokeWidth: number
+  radius: number
+  text: string
+  style: TextStyle
+}
+
+export interface ImageObject extends ObjectBase {
+  type: 'image'
+  assetId: string
+  fit: 'cover' | 'contain'
+  radius: number
+}
+
+export type CodeTheme = 'dark' | 'light'
+
+export interface CodeObject extends ObjectBase {
+  type: 'code'
+  code: string
+  /** highlight.js の言語名。'plaintext' なら色分けしない */
+  language: string
+  theme: CodeTheme
+  fontSize: number
+  lineNumbers: boolean
+  radius: number
+}
+
+export interface TableObject extends ObjectBase {
+  type: 'table'
+  /** rows[行][列] */
+  rows: string[][]
+  /** 列の幅の比率（合計 1） */
+  cols: number[]
+  header: boolean
+  headerFill: string
+  lineColor: string
+  style: TextStyle
+}
+
+export type ChartKind = 'bar' | 'line' | 'pie' | 'donut'
+
+export interface ChartSeries {
+  name: string
+  color: string
+  values: number[]
+}
+
+export interface ChartObject extends ObjectBase {
+  type: 'chart'
+  kind: ChartKind
+  labels: string[]
+  series: ChartSeries[]
+  legend: boolean
+  values: boolean
+  style: TextStyle
+}
+
+export type LineEnd = 'none' | 'arrow' | 'dot'
+
+/** 線の端をつなぐ位置。辺の中点か、相手の向きに合わせて自動で選ぶか */
+export type Anchor = 'n' | 'e' | 's' | 'w' | 'auto'
+
+export interface LineBind {
+  id: string
+  anchor: Anchor
+}
+
+/**
+ * 線・矢印。始点と終点は外接矩形の対角。
+ * flipX なら始点が右側、flipY なら始点が下側にある。
+ */
+export interface LineObject extends ObjectBase {
+  type: 'line'
+  flipX: boolean
+  flipY: boolean
+  stroke: string
+  strokeWidth: number
+  dashed: boolean
+  start: LineEnd
+  end: LineEnd
+  /** 端がつながっているオブジェクト。つながっている間は、相手が動くと線も追いかける */
+  startBind?: LineBind
+  endBind?: LineBind
+}
+
+export type SlideObject = TextObject | ShapeObject | ImageObject | CodeObject | TableObject | ChartObject | LineObject
+export type ObjectType = SlideObject['type']
+
+export interface Slide {
+  id: string
+  background: string
+  objects: SlideObject[]
+  notes: string
+}
+
+export interface KsbDocument {
+  version: 1
+  title: string
+  width: number
+  height: number
+  slides: Slide[]
+}
+
+/** 画像などのバイナリ。文書本体とは別に持ち、.ksb の assets/ に入る */
+export interface Asset {
+  id: string
+  mime: string
+  bytes: Uint8Array
+  url: string
+}
+
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export const hasText = (o: SlideObject): o is TextObject | ShapeObject =>
+  o.type === 'text' || o.type === 'rect' || o.type === 'ellipse'
+
+export const isShape = (o: SlideObject): o is ShapeObject => o.type === 'rect' || o.type === 'ellipse'
+
+/** 文字の見た目（色・サイズ・揃え）を持つもの */
+export const hasStyle = (o: SlideObject): o is TextObject | ShapeObject | TableObject | ChartObject =>
+  hasText(o) || o.type === 'table' || o.type === 'chart'
+
+/** ダブルクリックで中身を書き換えられるもの */
+export const isEditable = (o: SlideObject): o is TextObject | ShapeObject | CodeObject | TableObject =>
+  hasText(o) || o.type === 'code' || o.type === 'table'
+
+/** 高さが中身で決まるもの（幅だけ変えられる） */
+export const isAutoHeight = (o: SlideObject) => o.type === 'text' || o.type === 'code' || o.type === 'table'
+
+/** 線の始点と終点 */
+export const lineEnds = (o: LineObject) => {
+  const x1 = o.flipX ? o.x + o.w : o.x
+  const y1 = o.flipY ? o.y + o.h : o.y
+  const x2 = o.flipX ? o.x : o.x + o.w
+  const y2 = o.flipY ? o.y : o.y + o.h
+  return { x1, y1, x2, y2 }
+}
+
+/** 始点と終点から、線の外接矩形と向きを求める */
+export const lineBox = (a: { x: number; y: number }, b: { x: number; y: number }) => ({
+  x: Math.min(a.x, b.x),
+  y: Math.min(a.y, b.y),
+  w: Math.abs(b.x - a.x),
+  h: Math.abs(b.y - a.y),
+  flipX: b.x < a.x,
+  flipY: b.y < a.y,
+})

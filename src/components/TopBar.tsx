@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState } from 'react'
+import { isDirty, redo, undo, useEditor } from '../store/store'
+import { setTitle } from '../store/actions'
+import { newDocument, openWithPicker, save, saveAs } from '../store/fileActions'
+import { exportPdf, startPresentation } from '../store/presentation'
+import { currentTheme, toggleTheme } from '../lib/theme'
+import { Icon } from './Icon'
+
+const MOD = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl+'
+
+function FilePill() {
+  const title = useEditor((s) => s.doc.title)
+  const fileName = useEditor((s) => s.file.name)
+  const dirty = useEditor(isDirty)
+  const [editing, setEditing] = useState(false)
+
+  const status = fileName ? `${fileName} ・ ${dirty ? '未保存の変更あり' : '保存済み'}` : 'ブラウザに自動保存中'
+
+  return (
+    <div className="float file-pill">
+      <div className="logo" aria-hidden="true">ksb</div>
+      <div className="file-meta">
+        {editing ? (
+          <input
+            className="title-input"
+            defaultValue={title}
+            autoFocus
+            onFocus={(e) => e.target.select()}
+            onBlur={(e) => {
+              setTitle(e.target.value)
+              setEditing(false)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur()
+              if (e.key === 'Escape') setEditing(false)
+            }}
+          />
+        ) : (
+          <button className="title" onClick={() => setEditing(true)} title="名前を変更">
+            {title}
+          </button>
+        )}
+        <small className={dirty && fileName ? 'is-dirty' : undefined}>{status}</small>
+      </div>
+    </div>
+  )
+}
+
+function FileMenu({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onClose()
+    }
+    window.addEventListener('pointerdown', onDown)
+    return () => window.removeEventListener('pointerdown', onDown)
+  }, [onClose])
+
+  const item = (label: string, icon: Parameters<typeof Icon>[0]['name'], run: () => void, key?: string) => (
+    <button
+      className="menu-item"
+      onClick={() => {
+        onClose()
+        run()
+      }}
+    >
+      <Icon name={icon} size={16} />
+      <span>{label}</span>
+      {key && <kbd>{key}</kbd>}
+    </button>
+  )
+
+  return (
+    <div ref={ref} className="float menu" role="menu">
+      {item('新規作成', 'file', newDocument)}
+      {item('開く…', 'open', openWithPicker, `${MOD}O`)}
+      <div className="menu-sep" />
+      {item('保存', 'save', save, `${MOD}S`)}
+      {item('名前を付けて保存…', 'save', saveAs, `⇧${MOD}S`)}
+      <div className="menu-sep" />
+      {item('PDFに書き出し', 'pdf', exportPdf, `${MOD}P`)}
+    </div>
+  )
+}
+
+export function TopBar() {
+  const canUndo = useEditor((s) => s.past.length > 0)
+  const canRedo = useEditor((s) => s.future.length > 0)
+  const [menu, setMenu] = useState(false)
+  const [theme, setTheme] = useState(currentTheme)
+
+  return (
+    <>
+      <FilePill />
+      <div className="float actions">
+        <button className="ibtn" onClick={undo} disabled={!canUndo} title={`元に戻す（${MOD}Z）`}>
+          <Icon name="undo" />
+        </button>
+        <button className="ibtn" onClick={redo} disabled={!canRedo} title={`やり直し（⇧${MOD}Z）`}>
+          <Icon name="redo" />
+        </button>
+        <button className="ibtn" onClick={() => setTheme(toggleTheme())} title="ライト／ダーク切替">
+          <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+        </button>
+        <span className="sep" />
+        <button className={`ibtn${menu ? ' is-on' : ''}`} onClick={() => setMenu(!menu)} title="ファイル">
+          <Icon name="menu" />
+        </button>
+        <button className="ibtn" onClick={() => startPresentation('presenter')} title="発表者ビューで発表">
+          <Icon name="presenter" />
+        </button>
+        <button className="play" onClick={() => startPresentation('fullscreen')} title={`発表（${MOD}Enter）`}>
+          <Icon name="play" size={12} />
+          発表
+        </button>
+        {menu && <FileMenu onClose={() => setMenu(false)} />}
+      </div>
+    </>
+  )
+}
