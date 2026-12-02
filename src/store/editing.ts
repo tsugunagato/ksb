@@ -3,8 +3,8 @@ import { commit, currentSlide, useEditor } from './store'
 
 /** 文字編集の確定。空になった文字ボックスは消す */
 export const finishEditing = (id: string, text: string) => {
-  const { editing } = useEditor.getState()
-  const obj = currentSlide().objects.find((o) => o.id === id)
+  const { editing, doc } = useEditor.getState()
+  const obj = findObject(doc.slides, id)
   if (obj && hasText(obj)) {
     const removeEmpty = obj.type === 'text' && !text.trim()
     commit((d) => {
