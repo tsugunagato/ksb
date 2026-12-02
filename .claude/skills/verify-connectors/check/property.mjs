@@ -10,7 +10,7 @@ import fc from 'fast-check'
 import { beginTx, currentSlide, endTx, liveTx, loadDocument, patchSilently, redo, undo, useEditor } from '../../../../src/store/store.ts'
 import * as A from '../../../../src/store/actions.ts'
 import { createShape, createText, emptyDocument } from '../../../../src/model/factory.ts'
-import { isAutoHeight, lineEnds } from '../../../../src/model/types.ts'
+import { isAutoHeight, lineEnds, findObject } from '../../../../src/model/types.ts'
 import { boundsOf } from '../../../../src/lib/geometry.ts'
 import { drawFrame, endpointFrame, finishLine, moveFrame, placeEnd, resizeFrame } from '../../../../src/lib/gestures.ts'
 
@@ -242,7 +242,7 @@ const run = (cmd) => {
     case 'measure': {
       const objs = currentSlide().objects.filter(isAutoHeight)
       const o = objs[cmd.pick % Math.max(1, objs.length)]
-      if (o) patchSilently((d) => { for (const s of d.slides) { const x = s.objects.find((y) => y.id === o.id); if (x) x.h = Math.round(cmd.h) } })
+      if (o) patchSilently((d) => { const x = findObject(d.slides, o.id); if (x) x.h = Math.round(cmd.h) })
       break
     }
     case 'undo': undo(); break
