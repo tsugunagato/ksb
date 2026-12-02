@@ -1,6 +1,6 @@
 // User journeys for the ksb verification harness. Each journey starts from the sample document
 // in a fresh browser context, drives the UI with mouse and keyboard, and checks the stored document.
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { unzipSync, strFromU8 } from 'fflate'
 
@@ -243,6 +243,23 @@ export const JOURNEYS = {
       await page.locator('.menu-item', { hasText: '新規作成' }).click()
       expect(prompts.length === 1 && prompts[0].includes('保存していない変更'), `edited document asks before discarding (${JSON.stringify(prompts)})`)
       expect(JSON.stringify((await state(page)).doc) === JSON.stringify(edited), 'Cancel keeps the edited document')
+    },
+  },
+
+  image: {
+    about: 'press I, pick a PNG in the file chooser: an image object appears, sized from the picture',
+    async run({ page, expect, shot, dir }) {
+      // 3×2 red PNG
+      const file = join(dir, 'pixel.png')
+      writeFileSync(file, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGP4z8AAQQxwFgBB0gX7h/C5SAAAAABJRU5ErkJggg==', 'base64'))
+      await page.mouse.click(...(await toScreen(page, 60, 60)))
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('i')])
+      await chooser.setFiles(file)
+      await page.waitForFunction(() => document.querySelector('.canvas img') !== null)
+      const img = objectsOf(await state(page)).find((o) => o.type === 'image')
+      expect(!!img?.assetId, `image object stored with an asset id (${img?.assetId})`)
+      expect(img.w / img.h === 1.5, `aspect ratio kept from the 3×2 picture (${img.w}×${img.h})`)
+      await shot('image')
     },
   },
 

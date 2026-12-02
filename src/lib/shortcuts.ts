@@ -1,12 +1,11 @@
 import { currentSlide, redo, undo, useEditor } from '../store/store'
 import {
   addImageFiles, clearSelection, copySelection, cutSelection, deleteSelection, duplicateSelection, goToSlide,
-  groupSelection, moveLayer, nudge, pasteClipboard, selectAll, setTool, startEditing, ungroupSelection,
+  groupSelection, moveLayer, nudge, pasteClipboard, pickImages, selectAll, setTool, startEditing, ungroupSelection,
 } from '../store/actions'
 import { openWithPicker, save, saveAs } from '../store/fileActions'
 import { exportPdf, startPresentation } from '../store/presentation'
 import { isEditable } from '../model/types'
-import { pickImages } from '../components/Toolbar'
 
 const get = useEditor.getState
 

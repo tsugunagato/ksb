@@ -3,6 +3,7 @@ import type { Asset, KsbDocument } from '../model/types'
 import { emptyDocument } from '../model/factory'
 import { decodeKsb, encodeKsb, KsbFormatError, usedAssetIds, type RawAsset } from '../lib/ksbFile'
 import { isDirty, loadDocument, showToast, useEditor } from './store'
+import { pickFiles } from '../lib/pickFiles'
 
 const get = useEditor.getState
 const AUTOSAVE_KEY = 'ksb:autosave'
@@ -100,11 +101,8 @@ export const openFile = async (file: File, handle: FileSystemFileHandle | null =
 
 export const openWithPicker = async () => {
   if (!supportsFsAccess()) {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = '.ksb'
-    input.onchange = () => input.files?.[0] && openFile(input.files[0])
-    input.click()
+    const [file] = await pickFiles('.ksb')
+    if (file) await openFile(file)
     return
   }
   try {

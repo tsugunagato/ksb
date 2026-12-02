@@ -1,6 +1,5 @@
 import { useEditor, type Tool } from '../store/store'
-import { addImageFiles, insertChart, insertCode, insertTable, setTool } from '../store/actions'
-import { pickFiles } from '../lib/pickFiles'
+import { insertChart, insertCode, insertTable, pickImages, setTool } from '../store/actions'
 import { Icon, type IconName } from './Icon'
 
 const TOOLS: { tool: Tool; icon: IconName; label: string; key: string }[] = [
@@ -10,8 +9,6 @@ const TOOLS: { tool: Tool; icon: IconName; label: string; key: string }[] = [
   { tool: 'ellipse', icon: 'ellipse', label: '楕円', key: 'O' },
   { tool: 'line', icon: 'line', label: '線・矢印', key: 'L' },
 ]
-
-export const pickImages = async () => addImageFiles(await pickFiles('image/*', true))
 
 const INSERTS: { icon: IconName; label: string; run: () => unknown }[] = [
   { icon: 'image', label: '画像（I）', run: pickImages },

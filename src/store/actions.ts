@@ -2,6 +2,7 @@ import type { Draft } from 'immer'
 import type { KsbDocument, Rect, Slide, SlideObject } from '../model/types'
 import { cloneObject, createChart, createCode, createImage, createSlide, createTable, uid } from '../model/factory'
 import { boundsOf } from '../lib/geometry'
+import { pickFiles } from '../lib/pickFiles'
 import { addAsset, commit, currentSlide, showToast, useEditor, type Tool } from './store'
 
 const get = useEditor.getState
@@ -316,6 +317,8 @@ export const addImageFiles = async (files: File[], at?: { x: number; y: number }
   }
   addObjects(objs)
 }
+
+export const pickImages = async () => addImageFiles(await pickFiles('image/*', true))
 
 // ── 表・グラフ・コードの挿入 ──
 

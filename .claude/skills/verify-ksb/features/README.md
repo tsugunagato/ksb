@@ -10,11 +10,12 @@ One file per user-facing feature. Each says how a user reaches it, which journey
 | Lines and arrows attached to shapes | [connectors.md](connectors.md) | `connectors` |
 | Code blocks | [code-blocks.md](code-blocks.md) | `code-block` |
 | Saving and opening .ksb files | [files.md](files.md) | `file-save-open`, `discard-guard` |
+| Images | [images.md](images.md) | `image` |
 | Presenting | [presenting.md](presenting.md) | `present` |
 
 Not driven yet. Add a journey before claiming these work:
 
-- images (picker, paste and drop, crop)
+- image paste and drop, fit, and radius
 - slide layouts (the `スライドを追加` picker)
 - the slide list (reorder, duplicate, delete)
 - the light and dark theme toggle
