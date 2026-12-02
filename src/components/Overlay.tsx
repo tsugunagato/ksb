@@ -4,16 +4,13 @@ import { isAutoHeight, lineEnds } from '../model/types'
 import { boundsOf } from '../lib/geometry'
 import type { Guide } from '../lib/snap'
 import type { DrawTool } from '../store/store'
-import { SIDES, anchorPoint, type BindHit } from '../lib/connectors'
+import { SIDES, anchorPoint, type BindHit, type Point } from '../lib/connectors'
 
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
 
-export interface Draft {
-  rect: Rect
-  type: DrawTool
-  flipX?: boolean
-  flipY?: boolean
-}
+export type Draft =
+  | { type: Exclude<DrawTool, 'line'>; rect: Rect }
+  | { type: 'line'; from: Point; to: Point }
 
 interface Props {
   slide: Slide
@@ -51,15 +48,11 @@ function GuideView({ g, s }: { g: Guide; s: number }) {
 }
 
 function DraftView({ draft, s }: { draft: Draft; s: number }) {
-  const r = draft.rect
-  if (draft.type !== 'line') return <div className={`draft draft-${draft.type}`} style={px(r, s)} />
-  const x1 = (draft.flipX ? r.x + r.w : r.x) * s
-  const y1 = (draft.flipY ? r.y + r.h : r.y) * s
-  const x2 = (draft.flipX ? r.x : r.x + r.w) * s
-  const y2 = (draft.flipY ? r.y : r.y + r.h) * s
+  if (draft.type !== 'line') return <div className={`draft draft-${draft.type}`} style={px(draft.rect, s)} />
+  const { from, to } = draft
   return (
     <svg className="draft-line" width="1" height="1">
-      <line x1={x1} y1={y1} x2={x2} y2={y2} />
+      <line x1={from.x * s} y1={from.y * s} x2={to.x * s} y2={to.y * s} />
     </svg>
   )
 }

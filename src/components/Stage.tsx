@@ -316,7 +316,7 @@ export function Stage() {
         endHit = r.hit
         // 始点が「自動」なら、終点の向きに合わせて辺を選び直す
         if (startHit) start = bindPoint(startHit.rect, startHit.anchor, end)
-        setDraft({ rect: normalizeRect(start.x, start.y, end.x, end.y), type: 'line', flipX: end.x < start.x, flipY: end.y < start.y })
+        setDraft({ type: 'line', from: start, to: end })
         setConnect(endHit)
         setGuides(r.guides)
       },
