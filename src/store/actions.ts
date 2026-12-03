@@ -300,6 +300,11 @@ export const setSlideNumbers = (on: boolean) =>
     d.slideNumbers = on
   })
 
+export const setNumberHidden = (hidden: boolean) =>
+  updateSlide((s) => {
+    s.hideNumber = hidden
+  })
+
 // ── 画像 ──
 
 export const readImageSize = (url: string) =>

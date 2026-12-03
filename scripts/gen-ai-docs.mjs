@@ -105,9 +105,10 @@ url = "${SITE}#doc=" + base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 ## 文書
 
-\`{ "title": "題名", "slideNumbers": false, "slides": [ { "background": ${j(createSlide().background)}, "notes": "発表者ノート", "objects": [ … ] } ] }\`
+\`{ "title": "題名", "slideNumbers": false, "slides": [ { "background": ${j(createSlide().background)}, "notes": "発表者ノート", "hideNumber": false, "objects": [ … ] } ] }\`
 
 - スライドは ${SLIDE_W}×${SLIDE_H} px、原点は左上。上の値はどれも省ける（省くと既定値）。
+- \`slideNumbers\` を true にすると、すべてのスライドの右下に番号が出る。表紙など番号を出さないスライドは \`hideNumber: true\`（数には入るので、次のスライドは 2 になる）。
 - オブジェクトは \`type\` だけが必須。後ろに書いたものほど前面に出る。
 - x を省くと ${MARGIN}（左右の余白）。y を省くと直前のオブジェクトの下に ${FLOW_GAP} 空けて置く（スライドの最初は ${TOP}）。
 - text の w を省くと右の余白まで、h を省くと文字の量から見積もる（表示したときに測り直す）。
@@ -179,7 +180,7 @@ const schema = {
     title: { type: 'string' },
     slideNumbers: { type: 'boolean', default: false },
     assets: { type: 'object', additionalProperties: { type: 'string' }, description: '画像の id → data: URL' },
-    slides: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, background: { type: 'string', default: createSlide().background }, notes: { type: 'string' }, objects: { type: 'array', items: { oneOf: Object.keys(OBJECT_DEFAULTS).map((t) => ({ $ref: `#/$defs/${t}` })) } } } } },
+    slides: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, background: { type: 'string', default: createSlide().background }, notes: { type: 'string' }, hideNumber: { type: 'boolean', default: false }, objects: { type: 'array', items: { oneOf: Object.keys(OBJECT_DEFAULTS).map((t) => ({ $ref: `#/$defs/${t}` })) } } } } },
   },
   required: ['slides'],
   $defs: {

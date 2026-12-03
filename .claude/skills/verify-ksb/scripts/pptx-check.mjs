@@ -85,6 +85,7 @@ async function sample() {
     f.createText(1460, 100, { w: 400, h: 60, text: 'しっぽり明朝', style: f.textStyle({ fontFamily: 'Shippori Mincho' }) }),
   )
   doc.slideNumbers = true
+  doc.slides[0].hideNumber = true
   doc.slides[2].background = '#F3F0FF'
   doc.slides[2].notes = 'すべての種類\n二行目'
   return { doc, images: { [img.id]: { data: `data:image/png;base64,${PIXEL_PNG}`, w: img.w, h: img.h } } }
@@ -247,7 +248,8 @@ function compare(doc, images, { slides, workbookRefs }) {
     const pairs = s.objects.map((o) => [o, expected(o, images)]).filter(([, e]) => e)
     const numbers = got.elements.filter((el) => el.kind === 'sldNum')
     const elements = got.elements.filter((el) => el.kind !== 'sldNum')
-    if (numbers.length !== (doc.slideNumbers ? 1 : 0)) fail(at, `${numbers.length} slide-number placeholders, expected ${doc.slideNumbers ? 1 : 0}`)
+    const wanted = doc.slideNumbers && !s.hideNumber ? 1 : 0
+    if (numbers.length !== wanted) fail(at, `${numbers.length} slide-number placeholders, expected ${wanted}`)
     for (const n of numbers) {
       for (const [k, v] of [['x', SLIDE_NUMBER.x], ['y', SLIDE_NUMBER.y], ['w', SLIDE_NUMBER.w], ['h', SLIDE_NUMBER.h]]) {
         if (Math.abs(n[k] - v * EMU_PER_PX) > TOL) fail(`${at} slide number`, `${k} ${(n[k] / EMU_PER_PX).toFixed(1)}px, expected ${v}px`)

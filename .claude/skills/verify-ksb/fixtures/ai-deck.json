@@ -1,5 +1,5 @@
 {"title":"チームの開発体制を見直す","slideNumbers":true,"slides":[
-{"background":"#F3F0FF","notes":"自己紹介は短く。","objects":[
+{"background":"#F3F0FF","notes":"自己紹介は短く。","hideNumber":true,"objects":[
 {"type":"text","text":"2026 Q1 振り返り","fontFamily":"Inter","fontSize":26,"fontWeight":700,"color":"#6E56CF"},
 {"type":"rect","y":340,"w":96,"h":10,"fill":"#6E56CF","radius":5},
 {"type":"text","y":390,"text":"チームの開発体制を\n見直す","fontSize":110,"fontWeight":900,"lineHeight":1.2},
