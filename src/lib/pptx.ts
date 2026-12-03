@@ -1,4 +1,5 @@
 import type PptxGenJS from 'pptxgenjs'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type {
   ChartObject, CodeObject, CodeTheme, ImageObject, KsbDocument, LineEnd, LineObject, Rect, ShapeObject, SlideObject,
   TableObject, TextObject, TextStyle,
@@ -435,4 +436,26 @@ export const buildPptx = (
     if (s.notes) slide.addNotes(s.notes)
   }
   return pptx
+}
+
+// ── 書き出したファイルの手直し ──
+
+/** pptxgenjs 4.0.1 は、グラフに埋め込む表計算の表の範囲を ref="A1:C5'" と書く（余計な '）。Keynote はこれを読めずにグラフを捨てる */
+const BROKEN_TABLE_REF = /ref="(A1:[A-Z]+\d+)'"/g
+
+const fixWorkbook = (xlsx: Uint8Array) => {
+  const files = unzipSync(xlsx)
+  for (const name of Object.keys(files)) {
+    if (name.startsWith('xl/tables/') && name.endsWith('.xml')) files[name] = strToU8(strFromU8(files[name]).replace(BROKEN_TABLE_REF, 'ref="$1"'))
+  }
+  return zipSync(files)
+}
+
+/** PowerPoint のファイルにする。グラフの表計算は、Keynote でも開けるように直してから入れ直す */
+export const writePptx = async (pptx: PptxGenJS): Promise<Uint8Array> => {
+  const files = unzipSync((await pptx.write({ outputType: 'uint8array' })) as Uint8Array)
+  for (const name of Object.keys(files)) {
+    if (name.startsWith('ppt/embeddings/') && name.endsWith('.xlsx')) files[name] = fixWorkbook(files[name])
+  }
+  return zipSync(files)
 }

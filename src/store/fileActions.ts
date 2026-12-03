@@ -98,7 +98,7 @@ export const exportPptx = async (fonts: PptxFonts) => {
   const { doc, assets } = get()
   try {
     // pptxgenjs と変換処理は、書き出すときにだけ読み込む
-    const [{ default: Pptx }, { buildPptx }] = await Promise.all([import('pptxgenjs'), import('../lib/pptx')])
+    const [{ default: Pptx }, { buildPptx, writePptx }] = await Promise.all([import('pptxgenjs'), import('../lib/pptx')])
     const images: Record<string, ImageInfo> = {}
     for (const id of usedAssetIds(doc)) {
       const a = assets[id]
@@ -106,7 +106,7 @@ export const exportPptx = async (fonts: PptxFonts) => {
       const data = await dataUrl(new Blob([a.bytes as BlobPart], { type: a.mime }))
       images[id] = { data, ...(await readImageSize(a.url)) }
     }
-    const bytes = (await buildPptx(Pptx, doc, images, fonts).write({ outputType: 'uint8array' })) as Uint8Array
+    const bytes = await writePptx(buildPptx(Pptx, doc, images, fonts))
     download(bytes, `${doc.title}.pptx`, PPTX_MIME)
     showToast('PowerPointに書き出しました')
   } catch {
