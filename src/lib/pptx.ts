@@ -84,23 +84,14 @@ interface BoxedText {
  * 塗りと枠と文字を持つ箱（図形・コードブロック）。
  * ksb は枠線を箱の内側に描くが、PowerPoint は辺の中心に描くので、線の太さの半分だけ内側に寄せる。
  */
-const addBox = (
-  pptx: PptxGenJS,
-  slide: Slide,
-  r: Rect,
-  b: BoxedText,
-  text: string | PptxGenJS.TextProps[],
-  props: PptxGenJS.TextPropsOptions,
-) => {
+const addBox = (slide: Slide, r: Rect, b: BoxedText, text: string | PptxGenJS.TextProps[], props: PptxGenJS.TextPropsOptions) => {
   const sw = b.stroke ? b.strokeWidth : 0
   const inner = { x: r.x + sw / 2, y: r.y + sw / 2, w: r.w - sw, h: r.h - sw }
   const radius = Math.max(0, Math.min(b.radius, r.w / 2, r.h / 2) - sw / 2)
-  const shape =
-    b.shape === 'ellipse' ? pptx.ShapeType.ellipse : radius > 0 ? pptx.ShapeType.roundRect : pptx.ShapeType.rect
   slide.addText(text, {
     ...props,
     ...box(inner),
-    shape,
+    shape: b.shape === 'ellipse' ? 'ellipse' : radius > 0 ? 'roundRect' : 'rect',
     rectRadius: radius > 0 ? inch(radius) : undefined,
     fill: b.fill ? { color: b.fill } : undefined,
     line: sw ? { color: b.stroke, width: pt(sw) } : undefined,
@@ -110,9 +101,8 @@ const addBox = (
   })
 }
 
-const addShape = (pptx: PptxGenJS, slide: Slide, o: ShapeObject, face: Face) =>
+const addShape = (slide: Slide, o: ShapeObject, face: Face) =>
   addBox(
-    pptx,
     slide,
     o,
     {
@@ -133,8 +123,8 @@ const LINE_END: Record<LineEnd, PptxGenJS.ShapeLineProps['endArrowType']> = {
   dot: 'oval',
 }
 
-const addLine = (pptx: PptxGenJS, slide: Slide, o: LineObject) =>
-  slide.addShape(pptx.ShapeType.line, {
+const addLine = (slide: Slide, o: LineObject) =>
+  slide.addShape('line', {
     ...box(o),
     flipH: o.flipX,
     flipV: o.flipY,
@@ -314,7 +304,7 @@ const codeLines = (o: CodeObject, palette: CodePalette): CodeRun[][] => {
   return lines
 }
 
-const addCode = (pptx: PptxGenJS, slide: Slide, o: CodeObject, face: Face) => {
+const addCode = (slide: Slide, o: CodeObject, face: Face) => {
   const palette = CODE_PALETTES[o.theme]
   const lines = codeLines(o, palette)
   const digits = String(lines.length).length
@@ -332,7 +322,6 @@ const addCode = (pptx: PptxGenJS, slide: Slide, o: CodeObject, face: Face) => {
     }))
   })
   addBox(
-    pptx,
     slide,
     o,
     {
@@ -384,21 +373,21 @@ const addImage = (slide: Slide, o: ImageObject, img: ImageInfo | undefined) => {
   })
 }
 
-const addObject = (pptx: PptxGenJS, slide: Slide, o: SlideObject, images: Record<string, ImageInfo>, face: Face) => {
+const addObject = (slide: Slide, o: SlideObject, images: Record<string, ImageInfo>, face: Face) => {
   switch (o.type) {
     case 'text':
       return addText(slide, o, face)
     case 'rect':
     case 'ellipse':
-      return addShape(pptx, slide, o, face)
+      return addShape(slide, o, face)
     case 'line':
-      return addLine(pptx, slide, o)
+      return addLine(slide, o)
     case 'table':
       return addTable(slide, o, face)
     case 'chart':
       return addChart(slide, o, face)
     case 'code':
-      return addCode(pptx, slide, o, face)
+      return addCode(slide, o, face)
     case 'image':
       return addImage(slide, o, images[o.assetId])
     default: {
@@ -425,7 +414,7 @@ export const buildPptx = (
   for (const s of doc.slides) {
     const slide = pptx.addSlide()
     slide.background = { color: hex(s.background) ?? 'FFFFFF' }
-    for (const o of s.objects) addObject(pptx, slide, o, images, face)
+    for (const o of s.objects) addObject(slide, o, images, face)
     if (doc.slideNumbers) {
       slide.slideNumber = {
         ...box(SLIDE_NUMBER),
