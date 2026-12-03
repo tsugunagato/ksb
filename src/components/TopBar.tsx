@@ -5,6 +5,7 @@ import { newDocument, openWithPicker, save, saveAs } from '../store/fileActions'
 import { exportPdf, startPresentation } from '../store/presentation'
 import { currentTheme, toggleTheme } from '../lib/theme'
 import { Icon } from './Icon'
+import { PillButton } from './PillButton'
 
 const MOD = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl+'
 
@@ -104,12 +105,12 @@ export function TopBar() {
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
         <span className="sep" />
-        <button className={`ibtn${menu ? ' is-on' : ''}`} onClick={() => setMenu(!menu)} title="ファイル">
+        <PillButton dir="left" label="ファイル" on={menu} quiet={menu} aria-expanded={menu} onClick={() => setMenu(!menu)}>
           <Icon name="menu" />
-        </button>
-        <button className="ibtn" onClick={() => startPresentation('presenter')} title="発表者ビューで発表">
+        </PillButton>
+        <PillButton dir="left" label="発表者ビューで発表" onClick={() => startPresentation('presenter')}>
           <Icon name="presenter" />
-        </button>
+        </PillButton>
         <button className="play" onClick={() => startPresentation('fullscreen')} title={`発表（${MOD}Enter）`}>
           <Icon name="play" size={12} />
           発表

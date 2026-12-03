@@ -48,6 +48,7 @@ const PATHS = {
   chevron: '<path d="M7 10l5 5 5-5"/>',
   left: '<path d="M15 6l-6 6 6 6"/>',
   right: '<path d="M9 6l6 6-6 6"/>',
+  fit: '<path d="M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4"/><rect x="8" y="9" width="8" height="6" rx="1"/>',
 } as const
 
 export type IconName = keyof typeof PATHS

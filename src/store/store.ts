@@ -37,6 +37,8 @@ export interface EditorState {
   toast: { id: number; text: string } | null
   /** null ならウィンドウに合わせる */
   zoom: number | null
+  /** ウィンドウに合わせたときの倍率。Stage が画面の大きさから決める */
+  fitScale: number
   printing: boolean
 }
 
@@ -60,6 +62,7 @@ export const useEditor = create<EditorState>(() => ({
   presentIndex: 0,
   toast: null,
   zoom: null,
+  fitScale: 0.5,
   printing: false,
 }))
 

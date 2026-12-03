@@ -1,20 +1,21 @@
 import { useEditor, type Tool } from '../store/store'
 import { insertChart, insertCode, insertTable, pickImages, setTool } from '../store/actions'
 import { Icon, type IconName } from './Icon'
+import { PillButton } from './PillButton'
 
 const TOOLS: { tool: Tool; icon: IconName; label: string; key: string }[] = [
   { tool: 'select', icon: 'cursor', label: '選択', key: 'V' },
-  { tool: 'text', icon: 'text', label: 'テキスト', key: 'T' },
-  { tool: 'rect', icon: 'rect', label: '四角形', key: 'R' },
-  { tool: 'ellipse', icon: 'ellipse', label: '楕円', key: 'O' },
-  { tool: 'line', icon: 'line', label: '線・矢印', key: 'L' },
+  { tool: 'text', icon: 'text', label: 'テキストを挿入', key: 'T' },
+  { tool: 'rect', icon: 'rect', label: '四角形を描く', key: 'R' },
+  { tool: 'ellipse', icon: 'ellipse', label: '楕円を描く', key: 'O' },
+  { tool: 'line', icon: 'line', label: '線・矢印を描く', key: 'L' },
 ]
 
-const INSERTS: { icon: IconName; label: string; run: () => unknown }[] = [
-  { icon: 'image', label: '画像（I）', run: pickImages },
-  { icon: 'table', label: '表', run: insertTable },
-  { icon: 'chart', label: 'グラフ', run: insertChart },
-  { icon: 'code', label: 'コード', run: insertCode },
+const INSERTS: { icon: IconName; label: string; key?: string; run: () => unknown }[] = [
+  { icon: 'image', label: '画像を挿入', key: 'I', run: pickImages },
+  { icon: 'table', label: '表を挿入', run: insertTable },
+  { icon: 'chart', label: 'グラフを挿入', run: insertChart },
+  { icon: 'code', label: 'コードブロックを挿入', run: insertCode },
 ]
 
 export function Toolbar() {
@@ -22,21 +23,23 @@ export function Toolbar() {
   return (
     <nav className="float tools" aria-label="ツール" onPointerDown={(e) => e.stopPropagation()}>
       {TOOLS.map((t) => (
-        <button
+        <PillButton
           key={t.tool}
-          className={current === t.tool ? 'is-on' : undefined}
-          onClick={() => setTool(t.tool)}
-          title={`${t.label}（${t.key}）`}
+          dir="right"
+          label={t.label}
+          kbd={t.key}
+          on={current === t.tool}
           aria-pressed={current === t.tool}
+          onClick={() => setTool(t.tool)}
         >
           <Icon name={t.icon} />
-        </button>
+        </PillButton>
       ))}
       <div className="sep" />
       {INSERTS.map((t) => (
-        <button key={t.label} onClick={t.run} title={t.label}>
+        <PillButton key={t.label} dir="right" label={t.label} kbd={t.key} onClick={t.run}>
           <Icon name={t.icon} />
-        </button>
+        </PillButton>
       ))}
     </nav>
   )

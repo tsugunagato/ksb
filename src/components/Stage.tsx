@@ -44,11 +44,10 @@ export function Stage() {
   const selection = useEditor((s) => s.selection)
   const editingId = useEditor((s) => s.editing?.id ?? null)
   const tool = useEditor((s) => s.tool)
-  const zoom = useEditor((s) => s.zoom)
+  const scale = useEditor((s) => s.zoom ?? s.fitScale)
 
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
-  const [fit, setFit] = useState(0.5)
   const [guides, setGuides] = useState<Guide[]>([])
   const [marquee, setMarquee] = useState<Rect | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -57,7 +56,6 @@ export function Stage() {
   /** 線の端をつなごうとしている相手 */
   const [connect, setConnect] = useState<BindHit | null>(null)
 
-  const scale = zoom ?? fit
   const scaleRef = useRef(scale)
   scaleRef.current = scale
 
@@ -66,7 +64,7 @@ export function Stage() {
     const update = () => {
       const w = el.clientWidth - PAD.left - PAD.right
       const h = el.clientHeight - PAD.top - PAD.bottom
-      setFit(Math.max(0.1, Math.min(w / SLIDE_W, h / SLIDE_H)))
+      useEditor.setState({ fitScale: Math.max(0.1, Math.min(w / SLIDE_W, h / SLIDE_H)) })
     }
     update()
     const ro = new ResizeObserver(update)

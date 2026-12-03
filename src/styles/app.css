@@ -53,6 +53,7 @@ button:disabled { cursor: default; opacity: .35; }
 /* 右上：操作 */
 /* ファイルメニューが設定パネルの下に隠れないよう、ほかの浮かぶ部品より上に置く */
 .actions { top: 16px; right: 16px; display: flex; align-items: center; gap: 2px; padding: 4px; z-index: 11; }
+.actions .pill-btn { --pill-size: 32px; width: 32px; height: 32px; border-radius: 9px; color: var(--muted); }
 .play {
   height: 32px; padding: 0 14px 0 12px; margin-left: 4px; border-radius: 9px;
   background: var(--text); color: var(--bg); display: inline-flex; align-items: center; gap: 7px; font-weight: 600;
@@ -73,10 +74,44 @@ button:disabled { cursor: default; opacity: .35; }
 
 /* 左：ツール */
 .tools { left: 16px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 2px; padding: 5px; }
-.tools button { width: 38px; height: 38px; border-radius: var(--r-md); display: grid; place-items: center; color: var(--muted); }
-.tools button:hover { background: var(--hover); color: var(--text); }
-.tools button.is-on { background: var(--accent-soft); color: var(--accent); }
+.tools .pill-btn { --pill-size: 38px; width: 38px; height: 38px; border-radius: var(--r-md); color: var(--muted); }
 .tools .sep { width: auto; height: 1px; margin: 4px 6px; }
+
+/* ── ホバーで角丸がのびて名前を見せるボタン（PillButton）。.to-right は右へ、.to-left は右端を残して左へ ── */
+/* のびた部分はパネルの外（キャンバスの上）に出るので、不透明な地と影をつける */
+.pill-btn { position: relative; flex: none; }
+.pill-btn:is(:hover, :focus-visible) { z-index: 1; }
+.pill-btn:focus-visible { outline: none; }
+.pill {
+  --tint: transparent;
+  position: absolute; top: 0; left: 0;
+  display: flex; align-items: center;
+  border-radius: inherit; color: inherit; pointer-events: none;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 200px var(--tint);
+  transition: background-color .12s, box-shadow .12s;
+}
+.to-left .pill { left: auto; right: 0; }
+.pill-icon { width: var(--pill-size); height: var(--pill-size); flex: none; display: grid; place-items: center; }
+.pill-label {
+  display: flex; align-items: center; gap: 8px;
+  overflow: hidden; white-space: nowrap; opacity: 0;
+  max-width: 0; font-size: 12.5px; font-weight: 500;
+  transition: max-width .18s ease-out, padding .18s ease-out, opacity .12s;
+}
+.pill-label kbd {
+  font: 500 10.5px/1 var(--font-num); color: var(--faint);
+  padding: 3px 5px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.pill-btn.is-on .pill { --tint: var(--accent-soft); color: var(--accent); }
+.pill-btn:is(:hover, :focus-visible) .pill { background-color: var(--float-solid); }
+.pill-btn:not(.is-on):is(:hover, :focus-visible) .pill { --tint: var(--hover); color: var(--text); }
+.pill-btn:not(.is-quiet):is(:hover, :focus-visible) .pill { box-shadow: inset 0 0 0 200px var(--tint), var(--sh); }
+.pill-btn:focus-visible .pill { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pill-btn:not(.is-quiet):is(:hover, :focus-visible) .pill-label { opacity: 1; max-width: 14em; padding-right: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .pill, .pill-label { transition: none; }
+}
 
 /* 右：設定 */
 .ctx {
@@ -178,8 +213,11 @@ button:disabled { cursor: default; opacity: .35; }
 
 /* 右下：表示倍率 */
 .zoom { right: 16px; bottom: 16px; display: flex; align-items: center; gap: 2px; padding: 4px; }
-.zoom-value { min-width: 44px; font: 500 12px/1 var(--font-num); color: var(--muted); height: 32px; border-radius: 8px; }
-.zoom-value:hover { background: var(--hover); color: var(--text); }
+.zoom-value { width: 52px; font: 500 12px/1 var(--font-num); color: var(--muted); height: 32px; border-radius: 8px; text-align: center; }
+.zoom-value:hover { background: var(--hover); color: var(--text); cursor: text; }
+.zoom-input, .zoom-input:hover { border: 0; outline: none; padding: 0; background: var(--float-solid); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px var(--accent-soft); }
+.zoom .sep { margin: 0 2px; }
+.zoom .ibtn.is-on { background: var(--accent-soft); color: var(--accent); }
 
 /* お知らせ */
 .toast {

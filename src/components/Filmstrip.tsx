@@ -72,23 +72,68 @@ export function Filmstrip() {
   )
 }
 
+const ZOOM_MIN = 0.1
+const ZOOM_MAX = 4
+const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
+
+/** 「120」「120%」「１２０％」などを倍率に。読めなければ null */
+const parsePercent = (text: string) => {
+  const n = Number.parseFloat(text.normalize('NFKC').replace(/[%\s]/g, ''))
+  return Number.isFinite(n) ? clampZoom(n / 100) : null
+}
+
 export function ZoomControl() {
   const zoom = useEditor((s) => s.zoom)
+  const scale = useEditor((s) => s.zoom ?? s.fitScale)
+  const [editing, setEditing] = useState(false)
+  const cancelled = useRef(false)
   const set = (z: number | null) => useEditor.setState({ zoom: z })
-  const current = () => {
-    const el = document.querySelector<HTMLElement>('.canvas')
-    return el ? el.offsetWidth / SLIDE_W : 1
-  }
+  const percent = `${Math.round(scale * 100)}%`
+
   return (
     <div className="float zoom">
-      <button className="ibtn" title="縮小" onClick={() => set(Math.max(0.1, current() / 1.25))}>
+      <button className="ibtn" title="縮小" onClick={() => set(clampZoom(scale / 1.25))}>
         <Icon name="minus" size={15} />
       </button>
-      <button className="zoom-value" title="ウィンドウに合わせる" onClick={() => set(null)}>
-        {zoom === null ? '全体' : `${Math.round(zoom * 100)}%`}
-      </button>
-      <button className="ibtn" title="拡大" onClick={() => set(Math.min(4, current() * 1.25))}>
+      {editing ? (
+        <input
+          className="zoom-value zoom-input"
+          aria-label="表示倍率（%）"
+          defaultValue={String(Math.round(scale * 100))}
+          autoFocus
+          onFocus={(e) => {
+            cancelled.current = false
+            e.target.select()
+          }}
+          onBlur={(e) => {
+            const z = cancelled.current ? null : parsePercent(e.target.value)
+            if (z !== null) set(z)
+            setEditing(false)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+            if (e.key === 'Escape') {
+              cancelled.current = true
+              e.currentTarget.blur()
+            }
+          }}
+        />
+      ) : (
+        <button className="zoom-value" title="倍率を入力" onClick={() => setEditing(true)}>
+          {percent}
+        </button>
+      )}
+      <button className="ibtn" title="拡大" onClick={() => set(clampZoom(scale * 1.25))}>
         <Icon name="plus" size={15} />
+      </button>
+      <span className="sep" />
+      <button
+        className={`ibtn${zoom === null ? ' is-on' : ''}`}
+        title="画面に合わせる"
+        aria-pressed={zoom === null}
+        onClick={() => set(null)}
+      >
+        <Icon name="fit" size={16} />
       </button>
     </div>
   )
