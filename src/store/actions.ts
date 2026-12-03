@@ -1,5 +1,6 @@
 import type { Draft } from 'immer'
 import type { KsbDocument, Rect, Slide, SlideObject } from '../model/types'
+import { SLIDE_H, SLIDE_W } from '../model/types'
 import { UNTITLED, cloneObject, createChart, createCode, createImage, createSlide, createTable, uid } from '../model/factory'
 import { boundsOf } from '../lib/geometry'
 import { pickFiles } from '../lib/pickFiles'
@@ -143,12 +144,10 @@ export type AlignKind = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bott
 export const align = (kind: AlignKind) => {
   const objs = selectedObjects()
   if (!objs.length) return
-  const { doc } = get()
   // 1つ（または1グループ）ならスライドに、複数なら選択範囲に揃える
-  const groups = new Set(objs.map((o) => o.groupId ?? o.id))
-  const target: Rect = groups.size === 1 ? { x: 0, y: 0, w: doc.width, h: doc.height } : boundsOf(objs)
+  const moveAsOne = new Set(objs.map((o) => o.groupId ?? o.id)).size === 1
   const box = boundsOf(objs)
-  const moveAsOne = groups.size === 1
+  const target: Rect = moveAsOne ? { x: 0, y: 0, w: SLIDE_W, h: SLIDE_H } : box
   const shift = (r: Rect) => {
     switch (kind) {
       case 'left': return { dx: target.x - r.x, dy: 0 }
@@ -313,17 +312,16 @@ export const readImageSize = (url: string) =>
 export const addImageFiles = async (files: File[], at?: { x: number; y: number }) => {
   const images = files.filter((f) => f.type.startsWith('image/'))
   if (!images.length) return
-  const { doc } = get()
   const objs: SlideObject[] = []
   for (const [i, file] of images.entries()) {
     // 元のファイルが後で変わっても困らないように、中身を写しておく
     const asset = addAsset(new Blob([await file.arrayBuffer()], { type: file.type }))
     const size = await readImageSize(asset.url).catch(() => ({ w: 800, h: 600 }))
-    const scale = Math.min(1, (doc.width * 0.6) / size.w, (doc.height * 0.6) / size.h)
+    const scale = Math.min(1, (SLIDE_W * 0.6) / size.w, (SLIDE_H * 0.6) / size.h)
     const w = Math.round(size.w * scale)
     const h = Math.round(size.h * scale)
-    const cx = at?.x ?? doc.width / 2
-    const cy = at?.y ?? doc.height / 2
+    const cx = at?.x ?? SLIDE_W / 2
+    const cy = at?.y ?? SLIDE_H / 2
     objs.push(createImage(asset.id, Math.round(cx - w / 2 + i * 24), Math.round(cy - h / 2 + i * 24), w, h))
   }
   addObjects(objs)
@@ -334,10 +332,11 @@ export const pickImages = async () => addImageFiles(await pickFiles('image/*', t
 // ── 表・グラフ・コードの挿入 ──
 
 /** スライドの中央に置く */
-const placeCenter = <T extends SlideObject>(obj: T): T => {
-  const { doc } = get()
-  return { ...obj, x: Math.round((doc.width - obj.w) / 2), y: Math.round((doc.height - obj.h) / 2) }
-}
+const placeCenter = <T extends SlideObject>(obj: T): T => ({
+  ...obj,
+  x: Math.round((SLIDE_W - obj.w) / 2),
+  y: Math.round((SLIDE_H - obj.h) / 2),
+})
 
 export const insertTable = () => addObjects([placeCenter(createTable(0, 0))])
 export const insertChart = () => addObjects([placeCenter(createChart(0, 0))])
