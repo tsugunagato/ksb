@@ -117,6 +117,15 @@ const docLink = async (page, deck, lang = 'js') => {
     : execFileSync('python3', ['-c', `import json, sys\ndeck = json.load(sys.stdin)\n${code}\nprint(url)`], { input: JSON.stringify(deck) }).toString().trim()
   return url.replace(SITE, new URL('/', page.url()).href)
 }
+/** Drop a JSON file on the canvas, as a user dragging it in from the Finder. */
+const dropJson = async (page, name, text) => {
+  const dt = await page.evaluateHandle(([name, text]) => {
+    const d = new DataTransfer()
+    d.items.add(new File([text], name, { type: 'application/json' }))
+    return d
+  }, [name, text])
+  await page.locator('.canvas').dispatchEvent('drop', { dataTransfer: dt })
+}
 const toastText = (page) => page.locator('.toast').textContent()
 const openMenu = async (page, label) => {
   await page.getByRole('button', { name: 'ファイル', exact: true }).click()
@@ -715,12 +724,7 @@ export const JOURNEYS = {
         { type: 'star' },
         { type: 'chart', labels: ['A', 'B', 'C'], series: [{ name: '売上', values: [3, 5] }] },
       ] }] })
-      const dt = await page.evaluateHandle((text) => {
-        const d = new DataTransfer()
-        d.items.add(new File([text], 'メモ.json', { type: 'application/json' }))
-        return d
-      }, json)
-      await page.locator('.canvas').dispatchEvent('drop', { dataTransfer: dt })
+      await dropJson(page, 'メモ.json', json)
       await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 1)
       const { doc } = await state(page)
       const [title, body, chart] = doc.slides[0].objects
@@ -1017,4 +1021,18 @@ export const JOURNEYS = {
       expect((await state(page)).slideId === s1, 'ArrowLeft moves back to slide 1')
     },
   },
+
+  'ai-json-zero-size': {
+    about: 'drop a JSON whose text box has w 0 and no h, followed by a second text: every object gets a finite position and size, and the second flows below the first',
+    async run({ page, expect, shot }) {
+      await dropJson(page, 'ゼロ幅.json', JSON.stringify({ slides: [{ objects: [{ type: 'text', text: 'a', w: 0 }, { type: 'text', text: 'b' }] }] }))
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 1)
+      const [a, b] = (await state(page)).doc.slides[0].objects
+      const boxes = JSON.stringify([a, b].map((o) => o && [o.x, o.y, o.w, o.h].map(String)))
+      expect([a, b].every((o) => o && [o.x, o.y, o.w, o.h].every(Number.isFinite)), `every x/y/w/h is finite (${boxes})`)
+      expect(a.w > 0 && b.y === a.y + a.h + 40, `w 0 is dropped like an omitted width, and the second text flows 40 below the first (w ${a.w}, ${a.y}+${a.h} → ${b.y})`)
+      await shot('dropped')
+    },
+  },
+
 }
