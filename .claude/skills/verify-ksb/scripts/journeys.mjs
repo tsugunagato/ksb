@@ -1051,4 +1051,29 @@ export const JOURNEYS = {
     },
   },
 
+  'filmstrip-reorder': {
+    about: 'drag a slide thumbnail over the next one and let go outside the filmstrip: the order stays; drop it on the filmstrip: the slides swap',
+    async run({ page, expect, shot }) {
+      const order = async () => (await state(page)).doc.slides.map((s) => s.id)
+      const before = await order()
+      const thumbs = page.locator('.film .thumb')
+      const center = (b, fx = 0.5) => [b.x + b.width * fx, b.y + b.height / 2]
+      const dragOverSecond = async () => {
+        await page.mouse.move(...center(await thumbs.nth(0).boundingBox()))
+        await page.mouse.down()
+        await page.mouse.move(...center(await thumbs.nth(1).boundingBox(), 0.75), { steps: 8 })
+        expect((await page.locator('.film .drop-mark').count()) === 1, 'the drop mark shows past slide 2')
+      }
+      await dragOverSecond()
+      await page.mouse.move(...(await toScreen(page, 960, 540)), { steps: 8 })
+      await page.mouse.up()
+      expect((await order()).join() === before.join(), `let go outside the filmstrip: order unchanged (${(await order()).join()})`)
+      expect((await page.locator('.film .drop-mark, .film .is-dragging').count()) === 0, 'no drag marks left behind')
+      await dragOverSecond()
+      await page.mouse.up()
+      expect((await order()).join() === [before[1], before[0]].join(), `dropped past slide 2: the slides swapped (${(await order()).join()})`)
+      await shot('reordered')
+    },
+  },
+
 }
