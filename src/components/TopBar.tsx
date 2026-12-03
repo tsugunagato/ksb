@@ -83,7 +83,7 @@ function FileMenu({ onClose }: { onClose: () => void }) {
       {item('名前を付けて保存…', 'save', saveAs, `⇧${MOD}S`)}
       <div className="menu-sep" />
       {item('PDFに書き出し', 'pdf', exportPdf, `${MOD}P`)}
-      {item('PowerPointに書き出し…', 'pptx', () => useEditor.setState({ pptxDialog: true }))}
+      {item('PowerPointに書き出し…', 'pptx', () => useEditor.setState({ modal: { kind: 'pptx' } }))}
       {item('JSONに書き出し（AI用）', 'code', exportJson)}
     </div>
   )

@@ -37,9 +37,10 @@ export const toggleSelect = (id: string) => {
 export const selectAll = () => select(currentSlide().objects.map((o) => o.id))
 export const clearSelection = () => set({ selection: [], editing: null })
 export const setTool = (tool: Tool) => set({ tool, editing: null })
+export const closeModal = () => set({ modal: null })
 export const startEditing = (id: string, cell: [number, number] | null = null) => {
   const obj = currentSlide().objects.find((o) => o.id === id)
-  if (obj?.type === 'chart') return set({ dataEditorId: id, selection: [id] })
+  if (obj?.type === 'chart') return set({ modal: { kind: 'chart', id }, selection: [id] })
   set({ editing: { id, cell: obj?.type === 'table' ? (cell ?? [0, 0]) : null }, selection: [id] })
 }
 

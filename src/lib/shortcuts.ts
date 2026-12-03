@@ -1,6 +1,6 @@
 import { currentSlide, redo, undo, useEditor } from '../store/store'
 import {
-  addImageFiles, clearSelection, copySelection, cutSelection, deleteSelection, duplicateSelection, goToSlide,
+  addImageFiles, clearSelection, closeModal, copySelection, cutSelection, deleteSelection, duplicateSelection, goToSlide,
   groupSelection, moveLayer, nudge, pasteClipboard, pickImages, selectAll, setTool, startEditing, ungroupSelection,
 } from '../store/actions'
 import { openWithPicker, save, saveAs } from '../store/fileActions'
@@ -22,7 +22,12 @@ const stepSlide = (delta: number) => {
 
 const onKeyDown = (e: KeyboardEvent) => {
   const s = get()
-  if (s.presenting || s.printing || s.dataEditorId || s.layoutPicker || s.pptxDialog) return
+  // ダイアログを開いているあいだは Esc で閉じるだけ
+  if (s.modal) {
+    if (e.key === 'Escape') closeModal()
+    return
+  }
+  if (s.presenting || s.printing) return
   const mod = e.metaKey || e.ctrlKey
   const k = e.key.toLowerCase()
 

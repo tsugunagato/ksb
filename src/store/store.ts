@@ -25,12 +25,8 @@ interface EditorState {
   tool: Tool
   /** 中身を編集中のオブジェクト。表なら編集中のセル [行, 列] も持つ */
   editing: { id: string; cell: [number, number] | null } | null
-  /** データを編集中のグラフ */
-  dataEditorId: string | null
-  /** レイアウトを選ぶ画面を開いているか */
-  layoutPicker: boolean
-  /** PowerPoint への書き出しで、フォントを選ぶ画面を開いているか */
-  pptxDialog: boolean
+  /** 開いているダイアログ。テンプレートの一覧、PowerPoint の書き出しのフォント選び、グラフのデータの編集 */
+  modal: { kind: 'layouts' } | { kind: 'pptx' } | { kind: 'chart'; id: string } | null
   file: FileInfo
   presenting: null | 'fullscreen' | 'presenter'
   presentIndex: number
@@ -54,9 +50,7 @@ export const useEditor = create<EditorState>(() => ({
   selection: [],
   tool: 'select',
   editing: null,
-  dataEditorId: null,
-  layoutPicker: false,
-  pptxDialog: false,
+  modal: null,
   file: { handle: null, name: null, savedDoc: initialDoc },
   presenting: null,
   presentIndex: 0,
@@ -81,7 +75,7 @@ const reconcile = (doc: KsbDocument): Partial<EditorState> => {
     slideId: slide.id,
     selection: s.selection.filter((id) => ids.has(id)),
     editing: s.editing && ids.has(s.editing.id) ? s.editing : null,
-    dataEditorId: s.dataEditorId && ids.has(s.dataEditorId) ? s.dataEditorId : null,
+    modal: s.modal?.kind === 'chart' && !ids.has(s.modal.id) ? null : s.modal,
   }
 }
 
@@ -164,7 +158,7 @@ export const loadDocument = (doc: KsbDocument, assets: Record<string, Asset>, fi
     slideId: doc.slides[0].id,
     selection: [],
     editing: null,
-    dataEditorId: null,
+    modal: get().modal?.kind === 'chart' ? null : get().modal,
     tool: 'select',
   })
 }

@@ -275,7 +275,7 @@ function ChartSection({ obj }: { obj: ChartObject }) {
   return (
     <Section title="グラフ">
       <Seg value={obj.kind} options={KINDS} onPick={(v) => updateOne(obj.id, obj.type, (o) => { o.kind = v })} />
-      <button className="wide-btn" onClick={() => useEditor.setState({ dataEditorId: obj.id })}>
+      <button className="wide-btn" onClick={() => useEditor.setState({ modal: { kind: 'chart', id: obj.id } })}>
         <Icon name="table" size={15} />
         データを編集
       </button>

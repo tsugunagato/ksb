@@ -1,8 +1,8 @@
-import { useEffect, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { isPieKind, type ChartObject } from '../model/types'
 import { chartColor } from '../model/factory'
 import { currentSlide, useEditor } from '../store/store'
-import { updateOne } from '../store/actions'
+import { closeModal, updateOne } from '../store/actions'
 import { Icon } from './Icon'
 
 /**
@@ -20,8 +20,6 @@ const parseNum = (v: string) => {
   const n = Number(v.replace(/[,¥$%\s]/g, ''))
   return Number.isFinite(n) ? n : 0
 }
-
-const close = () => useEditor.setState({ dataEditorId: null })
 
 function Editor({ chart }: { chart: ChartObject }) {
   const [grid, setGrid] = useState<Grid>(() => toGrid(chart))
@@ -70,7 +68,7 @@ function Editor({ chart }: { chart: ChartObject }) {
       o.labels = labels
       o.series = series
     })
-    close()
+    closeModal()
   }
 
   const onKey = (r: number, c: number) => (e: KeyboardEvent<HTMLInputElement>) => {
@@ -83,19 +81,13 @@ function Editor({ chart }: { chart: ChartObject }) {
     }
   }
 
-  useEffect(() => {
-    const onEsc = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && close()
-    window.addEventListener('keydown', onEsc)
-    return () => window.removeEventListener('keydown', onEsc)
-  }, [])
-
   return (
-    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && closeModal()}>
       <div className="modal data-editor" role="dialog" aria-label="グラフのデータ">
         <header>
           <b>グラフのデータ</b>
           <span className="dim">{pie ? '円グラフは最初の系列だけを使います' : 'Excel やスプレッドシートから貼り付けられます'}</span>
-          <button className="ibtn" onClick={close} title="閉じる（Esc）">
+          <button className="ibtn" onClick={closeModal} title="閉じる（Esc）">
             <Icon name="close" size={16} />
           </button>
         </header>
@@ -157,7 +149,7 @@ function Editor({ chart }: { chart: ChartObject }) {
           </button>
         </div>
         <footer>
-          <button className="btn" onClick={close}>
+          <button className="btn" onClick={closeModal}>
             キャンセル
           </button>
           <button className="btn primary" onClick={done}>
@@ -170,7 +162,7 @@ function Editor({ chart }: { chart: ChartObject }) {
 }
 
 export function ChartDataEditor() {
-  const id = useEditor((s) => s.dataEditorId)
+  const id = useEditor((s) => (s.modal?.kind === 'chart' ? s.modal.id : null))
   const chart = useEditor((s) => (id ? currentSlide(s).objects.find((o) => o.id === id) : undefined))
   if (chart?.type !== 'chart') return null
   return <Editor key={chart.id} chart={chart} />

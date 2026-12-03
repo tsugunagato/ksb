@@ -68,7 +68,7 @@ export function Filmstrip() {
           </div>
         ))}
       </div>
-      <button className="add" onClick={() => useEditor.setState({ layoutPicker: true })} title="スライドを追加">
+      <button className="add" onClick={() => useEditor.setState({ modal: { kind: 'layouts' } })} title="スライドを追加">
         <Icon name="plus" />
       </button>
     </div>
