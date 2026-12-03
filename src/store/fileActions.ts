@@ -5,7 +5,7 @@ import { decodeDocLink, KsbFormatError, parseDocument, stringifyJson, toJson, us
 import { commit, isDirty, loadDocument, showToast, useEditor } from './store'
 import { pickFiles } from '../lib/pickFiles'
 import type { ImageInfo, PptxFonts } from '../lib/pptx'
-import { readImageSize } from './actions'
+import { addImageFiles, readImageSize } from './actions'
 import { loadLanguage } from '../lib/highlight'
 
 const get = useEditor.getState
@@ -160,17 +160,6 @@ const parseJsonText = (text: string) => {
   }
 }
 
-/** .ksb（ZIP）か JSON かは中身で見分ける。JSON は .ksb ではないので、ファイル名とハンドルは持たない */
-export const openBytes = async (bytes: Uint8Array, name: string, handle: FileSystemFileHandle | null) => {
-  try {
-    const zip = bytes[0] === 0x50 && bytes[1] === 0x4b
-    const parsed = zip ? await (await ksbFile()).decodeKsb(bytes) : await parseDocument(parseJsonText(new TextDecoder().decode(bytes)), currentAssets())
-    openParsed(parsed, zip ? { handle, name } : { handle: null, name: null }, baseName(name))
-  } catch (e) {
-    showToast(e instanceof KsbFormatError ? e.message : '開けませんでした')
-  }
-}
-
 /** #doc=<base64url> のリンクで開く。読んだらアドレスから消し、あとは普通の文書として自動保存する */
 export const openFromHash = async () => {
   const payload = /^#doc=(.+)/.exec(location.hash)?.[1]
@@ -184,9 +173,32 @@ export const openFromHash = async () => {
   }
 }
 
+/** .ksb（ZIP）か JSON かは中身で見分ける。JSON は .ksb ではないので、ファイル名とハンドルは持たない */
 export const openFile = async (file: File, handle: FileSystemFileHandle | null = null) => {
   if (!confirmDiscard()) return
-  await openBytes(new Uint8Array(await file.arrayBuffer()), file.name, handle)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  try {
+    const zip = bytes[0] === 0x50 && bytes[1] === 0x4b
+    const parsed = zip ? await (await ksbFile()).decodeKsb(bytes) : await parseDocument(parseJsonText(new TextDecoder().decode(bytes)), currentAssets())
+    openParsed(parsed, zip ? { handle, name: file.name } : { handle: null, name: null }, baseName(file.name))
+  } catch (e) {
+    showToast(e instanceof KsbFormatError ? e.message : '開けませんでした')
+  }
+}
+
+/** キャンバス以外に落とされたファイル：.ksb か .json なら開き、画像なら中央に置く */
+export const installFileDrop = () => {
+  window.addEventListener('dragover', (e) => {
+    if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
+  })
+  window.addEventListener('drop', (e) => {
+    const files = [...(e.dataTransfer?.files ?? [])]
+    if (!files.length) return
+    e.preventDefault()
+    const ksb = files.find((f) => /\.(ksb|json)$/i.test(f.name))
+    if (ksb) openFile(ksb)
+    else addImageFiles(files)
+  })
 }
 
 export const openWithPicker = async () => {

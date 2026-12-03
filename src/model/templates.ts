@@ -1,6 +1,7 @@
-import type { Slide } from './types'
+import type { KsbDocument, Slide, SlideObject } from './types'
+import { SLIDE_H, SLIDE_W } from './types'
 import {
-  PALETTE, card, createChart, createCode, createShape, createSlide, createTable, createText, textStyle,
+  PALETTE, createChart, createCode, createShape, createSlide, createTable, createText, emptyDocument, textStyle, uid,
 } from './factory'
 import { NUMBER_FONT } from './fonts'
 
@@ -14,7 +15,7 @@ export const MARGIN = 132
 /** 見出しの小ラベルの位置（いちばん上の文字） */
 export const TOP = 120
 const M = MARGIN
-const W = 1920 - M * 2
+const W = SLIDE_W - M * 2
 
 const kicker = (text: string, y = TOP) =>
   createText(M, y, { w: 900, h: 40, text, style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT }) })
@@ -24,6 +25,41 @@ const title = (text: string, y = 190, fontSize = 72) =>
 
 const body = (text: string, x: number, y: number, w: number, patch = {}) =>
   createText(x, y, { w, h: 200, text, style: textStyle({ fontSize: 36, lineHeight: 1.7, color: PALETTE.ink, ...patch }) })
+
+/** 番号・見出し・本文をまとめたカード（グループ） */
+const card = (x: number, n: string, head: string, text: string, y = 560): SlideObject[] => {
+  const groupId = uid()
+  return [
+    createShape('rect', x, y, 520, 360, { groupId }),
+    createText(x + 48, y + 48, { groupId, w: 424, h: 36, text: n, style: textStyle({ fontSize: 24, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT }) }),
+    createText(x + 48, y + 120, { groupId, w: 424, h: 68, text: head, style: textStyle({ fontSize: 48, fontWeight: 700, lineHeight: 1.4 }) }),
+    createText(x + 48, y + 208, { groupId, w: 424, h: 96, text, style: textStyle({ fontSize: 30, color: PALETTE.muted, lineHeight: 1.6 }) }),
+  ]
+}
+
+/** 初回起動時に表示するサンプル */
+export const sampleDocument = (): KsbDocument => ({
+  ...emptyDocument(),
+  title: 'はじめてのスライド',
+  slides: [
+    {
+      ...createSlide([
+        createShape('rect', M, 340, 96, 10, { fill: PALETTE.accent, radius: 5 }),
+        kicker('KSB'),
+        createText(M, 390, { w: 1600, h: 300, text: 'シンプルなスライド。\n情熱的な発表。', style: textStyle({ fontSize: 120, fontWeight: 900, lineHeight: 1.2 }) }),
+        createText(M, 760, { w: 1400, h: 60, text: 'ダブルクリックで文字を編集できます', style: textStyle({ fontSize: 40, color: PALETTE.muted }) }),
+      ]),
+      notes: '表紙。ここに話す内容をメモできます。',
+    },
+    createSlide([
+      kicker('02 — 方針'),
+      createText(M, 190, { w: 1500, h: 240, text: '文章をつかんで、\nキレイに並べる', style: textStyle({ fontSize: 88, fontWeight: 700, lineHeight: 1.3 }) }),
+      ...card(M, '01', '書く', '表もグラフもコードも書ける'),
+      ...card(700, '02', '並べる', '端・中央・等間隔に吸い付く'),
+      ...card(1268, '03', '見せる', 'ワンクリックでそのまま発表'),
+    ]),
+  ],
+})
 
 /** 自己紹介の右半分：項目名と中身 */
 const PROFILE_X = 1020
@@ -38,7 +74,7 @@ const PROFILE = [
 /** シネスコの帯。目にやさしい、黒より少し明るい炭色 */
 const CINEMA_BAND = '#2F2E36'
 
-export interface Layout {
+interface Layout {
   id: string
   name: string
   make: () => Slide
@@ -75,11 +111,11 @@ export const LAYOUTS: Layout[] = [
     name: '自己紹介',
     make: () =>
       createSlide([
-        createText(PROFILE_X, 200, { w: 1920 - M - PROFILE_X, h: 130, text: '名前', style: textStyle({ fontSize: 96, fontWeight: 900, lineHeight: 1.3 }) }),
+        createText(PROFILE_X, 200, { w: SLIDE_W - M - PROFILE_X, h: 130, text: '名前', style: textStyle({ fontSize: 96, fontWeight: 900, lineHeight: 1.3 }) }),
         createShape('rect', PROFILE_X, 360, 96, 10, { fill: PALETTE.accent, radius: 5 }),
         ...PROFILE.flatMap(([label, value], i) => [
           createText(PROFILE_X, 434 + i * 100, { w: 240, h: 54, text: label, style: textStyle({ fontSize: 28, fontWeight: 700, color: PALETTE.muted }) }),
-          createText(PROFILE_X + 260, 426 + i * 100, { w: 1920 - M - PROFILE_X - 260, h: 54, text: value, style: textStyle({ fontSize: 36 }) }),
+          createText(PROFILE_X + 260, 426 + i * 100, { w: SLIDE_W - M - PROFILE_X - 260, h: 54, text: value, style: textStyle({ fontSize: 36 }) }),
         ]),
       ]),
   },
@@ -176,16 +212,20 @@ export const LAYOUTS: Layout[] = [
   {
     id: 'table',
     name: '表',
-    make: () => {
-      const t = createTable(M, 380, 4, 3, { w: W })
-      t.rows = [
-        ['項目', 'A案', 'B案'],
-        ['費用', '低い', '高い'],
-        ['期間', '3か月', '1か月'],
-        ['リスク', '小さい', '中くらい'],
-      ]
-      return createSlide([kicker('06 — 比較'), title('表で比べる', 190, 64), t])
-    },
+    make: () =>
+      createSlide([
+        kicker('06 — 比較'),
+        title('表で比べる', 190, 64),
+        createTable(M, 380, 4, 3, {
+          w: W,
+          rows: [
+            ['項目', 'A案', 'B案'],
+            ['費用', '低い', '高い'],
+            ['期間', '3か月', '1か月'],
+            ['リスク', '小さい', '中くらい'],
+          ],
+        }),
+      ]),
   },
   {
     id: 'chart',
@@ -203,8 +243,8 @@ export const LAYOUTS: Layout[] = [
     make: () =>
       createSlide([
         // 上 15%・下 10% の帯
-        createShape('rect', 0, 0, 1920, 162, { fill: CINEMA_BAND, radius: 0 }),
-        createShape('rect', 0, 1080 - 108, 1920, 108, { fill: CINEMA_BAND, radius: 0 }),
+        createShape('rect', 0, 0, SLIDE_W, 162, { fill: CINEMA_BAND, radius: 0 }),
+        createShape('rect', 0, SLIDE_H - 108, SLIDE_W, 108, { fill: CINEMA_BAND, radius: 0 }),
       ]),
   },
   {

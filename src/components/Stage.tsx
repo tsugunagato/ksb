@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import type { Rect, SlideObject } from '../model/types'
-import { SLIDE_H, SLIDE_W, isAutoHeight, isEditable } from '../model/types'
+import { SLIDE_H, SLIDE_W, findObject, isAutoHeight, isEditable } from '../model/types'
 import { createShape, createText } from '../model/factory'
 import { boundsOf, intersects, normalizeRect } from '../lib/geometry'
 import type { Guide } from '../lib/snap'
 import { findBind, type BindHit, type Point } from '../lib/connectors'
 import { drawFrame, endpointFrame, finishLine, moveFrame, placeEnd, resizeFrame, type ResizeHandle } from '../lib/gestures'
-import { beginTx, currentSlide, endTx, liveTx, useEditor, type DrawTool } from '../store/store'
+import { beginTx, clampZoom, currentSlide, endTx, liveTx, useEditor, type DrawTool } from '../store/store'
 import {
   addImageFiles, addObjects, clearSelection, expandGroup, select, setTool, startEditing, toggleSelect,
 } from '../store/actions'
@@ -78,8 +78,7 @@ export function Stage() {
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return
       e.preventDefault()
-      const next = Math.min(4, Math.max(0.1, scaleRef.current * Math.exp(-e.deltaY * 0.01)))
-      useEditor.setState({ zoom: next })
+      useEditor.setState({ zoom: clampZoom(scaleRef.current * Math.exp(-e.deltaY * 0.01)) })
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
@@ -152,7 +151,7 @@ export function Stage() {
         const dy = Math.round(p.y - p0.y)
         const { rect, guides } = resizeFrame(r0, handle, obj.type === 'image', others, dx, dy, keysOf(e), scaleRef.current)
         liveTx((d) => {
-          const o = d.slides.find((x) => x.id === get().slideId)!.objects.find((x) => x.id === id)!
+          const o = findObject(d.slides, id)!
           o.x = rect.x
           o.w = rect.w
           if (!isAutoHeight(o)) {
@@ -184,7 +183,7 @@ export function Stage() {
         if (line?.type !== 'line') return
         const { box, hit, guides } = endpointFrame(line, which, toSlide(e), currentSlide().objects, keysOf(e), scaleRef.current)
         liveTx((d) => {
-          const o = d.slides.find((x) => x.id === get().slideId)!.objects.find((x) => x.id === id)
+          const o = findObject(d.slides, id)
           if (o?.type !== 'line') return
           Object.assign(o, box)
           if (hit) o[key] = { id: hit.id, anchor: hit.anchor }
@@ -217,7 +216,7 @@ export function Stage() {
         const dx = (toSlide(e).x - p0.x) / t.w
         const a = Math.min(pair - MIN, Math.max(MIN, cols0[i] + dx))
         liveTx((d) => {
-          const o = d.slides.find((x) => x.id === get().slideId)!.objects.find((x) => x.id === id)
+          const o = findObject(d.slides, id)
           if (o?.type !== 'table') return
           o.cols[i] = a
           o.cols[i + 1] = pair - a

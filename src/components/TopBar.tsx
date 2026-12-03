@@ -4,11 +4,9 @@ import { setTitle } from '../store/actions'
 import { exportJson, newDocument, openWithPicker, save, saveAs } from '../store/fileActions'
 import { exportPdf, startPresentation } from '../store/presentation'
 import { currentTheme, toggleTheme } from '../lib/theme'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
 import { PillButton } from './PillButton'
-
-/** 関数を毎回作り直すと、描き直すたびにフォーカスが戻ってしまう */
-const focusOnMount = (el: HTMLElement | null) => el?.focus()
+import { focusOnMount } from '../lib/focus'
 
 const MOD = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl+'
 
@@ -60,7 +58,7 @@ function FileMenu({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('pointerdown', onDown)
   }, [onClose])
 
-  const item = (label: string, icon: Parameters<typeof Icon>[0]['name'], run: () => void, key?: string) => (
+  const item = (label: string, icon: IconName, run: () => void, key?: string) => (
     <button
       className="menu-item"
       onClick={() => {
@@ -83,7 +81,7 @@ function FileMenu({ onClose }: { onClose: () => void }) {
       {item('名前を付けて保存…', 'save', saveAs, `⇧${MOD}S`)}
       <div className="menu-sep" />
       {item('PDFに書き出し', 'pdf', exportPdf, `${MOD}P`)}
-      {item('PowerPointに書き出し…', 'pptx', () => useEditor.setState({ pptxDialog: true }))}
+      {item('PowerPointに書き出し…', 'pptx', () => useEditor.setState({ modal: { kind: 'pptx' } }))}
       {item('JSONに書き出し（AI用）', 'code', exportJson)}
     </div>
   )

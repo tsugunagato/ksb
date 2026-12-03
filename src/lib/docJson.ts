@@ -100,13 +100,17 @@ const freshId = (raw: unknown, c: Ctx, warn: Warn) => {
   return id
 }
 
-const parseObject = (raw: unknown, c: Ctx, slideWarn: Warn): SlideObject | null => {
-  if (!isRec(raw) || typeof raw.type !== 'string' || !Object.hasOwn(OBJECT_DEFAULTS, raw.type)) {
-    slideWarn(`種類 ${show(isRec(raw) ? raw.type : raw)} のオブジェクトは使えないため省きました`)
+const parseObject = (input: unknown, c: Ctx, slideWarn: Warn): SlideObject | null => {
+  if (!isRec(input) || typeof input.type !== 'string' || !Object.hasOwn(OBJECT_DEFAULTS, input.type)) {
+    slideWarn(`種類 ${show(isRec(input) ? input.type : input)} のオブジェクトは使えないため省きました`)
     return null
   }
-  const o = OBJECT_DEFAULTS[raw.type as SlideObject['type']]()
+  const o = OBJECT_DEFAULTS[input.type as SlideObject['type']]()
   const warn: Warn = (m) => slideWarn(`${o.type}: ${m}`)
+  // 幅・高さが 0 になれるのは線（水平・垂直の線）だけ。ほかは書かなかったものとして既定の大きさにする
+  const zero = o.type === 'line' ? [] : ['w', 'h'].filter((k) => input[k] === 0)
+  for (const k of zero) warn(`${k} に 0 は使えないため省きました`)
+  const raw: Rec = Object.fromEntries(Object.entries(input).filter(([k]) => !zero.includes(k)))
   // 文字の見た目は style の中にもオブジェクトの直下にも書ける
   const flat = Object.fromEntries(Object.entries(raw).filter(([k]) => hasStyle(o) && STYLE_KEYS.includes(k)))
   merge(o, raw, warn, ['groupId', ...(EXTRA_KEYS[o.type] ?? []), ...Object.keys(flat)])
@@ -221,8 +225,10 @@ export const parseDocument = async (input: unknown, known: RawAsset[] = []): Pro
       if (o.type === 'line' && (o.startBind || o.endBind)) {
         for (const key of ['startBind', 'endBind'] as const) {
           const b = o[key]
-          if (b && !byId.has(b.id)) warn(`line: ${key} の相手 ${b.id} がこのスライドにないため外しました`)
-          if (b && !byId.has(b.id)) delete o[key]
+          if (b && !byId.has(b.id)) {
+            warn(`line: ${key} の相手 ${b.id} がこのスライドにないため外しました`)
+            delete o[key]
+          }
         }
         const { p1, p2 } = resolveEnds(o, (id) => byId.get(id))
         Object.assign(o, lineBox(p1, p2))

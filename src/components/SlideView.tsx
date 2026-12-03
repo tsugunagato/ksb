@@ -1,10 +1,11 @@
 import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react'
-import type { Asset, Slide, SlideObject, TextStyle } from '../model/types'
-import { SLIDE_H, SLIDE_W, findObject, isAutoHeight, isEditable } from '../model/types'
+import type { Asset, CodeTheme, Slide, SlideObject, TextStyle } from '../model/types'
+import { SLIDE_H, SLIDE_W, findObject, isAutoHeight } from '../model/types'
 import { fontCss } from '../model/fonts'
-import { SLIDE_NUMBER } from '../model/factory'
+import { CODE_PALETTES, SLIDE_NUMBER } from '../model/factory'
 import { patchSilently, useEditor } from '../store/store'
 import { finishEditing } from '../store/editing'
+import { focusAll } from '../lib/focus'
 import { CodeView } from './objects/CodeView'
 import { TableView } from './objects/TableView'
 import { ChartView } from './objects/ChartView'
@@ -23,19 +24,24 @@ const textCss = (s: TextStyle): CSSProperties => ({
 
 const V_ALIGN = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } as const
 
+/** コードの配色を CSS 変数で渡す（色分けのクラスとの対応は app.css） */
+const codeCss = (theme: CodeTheme): CSSProperties => {
+  const p = CODE_PALETTES[theme]
+  const vars = { background: p.background, text: p.text, ln: p.lineNumber, ...p.tokens }
+  return {
+    ...Object.fromEntries(Object.entries(vars).map(([k, c]) => [`--code-${k}`, c])),
+    boxShadow: p.border ? `inset 0 0 0 2px ${p.border}` : undefined,
+  }
+}
+
 /** 編集中の文字。中身は DOM に任せ、React には触らせない（入力中に書き戻されないように） */
-function EditableText({ id, initial, onResize }: { id: string; initial: string; onResize?: (h: number) => void }) {
+function EditableText({ id, initial, onResize }: { id: string; initial: string; onResize?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const latest = useRef(initial)
   useLayoutEffect(() => {
     const el = ref.current!
     el.textContent = initial
-    el.focus()
-    const range = document.createRange()
-    range.selectNodeContents(el)
-    const sel = window.getSelection()
-    sel?.removeAllRanges()
-    sel?.addRange(range)
+    focusAll(el)
     // ほかをクリックして編集が終わったとき（blur が来ない場合がある）にも確定する
     return () => finishEditing(id, latest.current)
     // 初期値は編集開始時の1回だけ使う
@@ -51,7 +57,7 @@ function EditableText({ id, initial, onResize }: { id: string; initial: string; 
       onDoubleClick={(e) => e.stopPropagation()}
       onInput={() => {
         latest.current = ref.current!.innerText.replace(/\n$/, '')
-        onResize?.(ref.current!.parentElement!.offsetHeight)
+        onResize?.()
       }}
       onKeyDown={(e) => {
         e.stopPropagation()
@@ -107,7 +113,7 @@ const ObjectView = memo(function ObjectView({ obj, asset, editing, interactive }
           ref={ref}
           className={`obj obj-code code-${obj.theme}`}
           data-obj={obj.id}
-          style={{ ...box, fontSize: obj.fontSize, borderRadius: obj.radius, padding: Math.round(obj.fontSize * 1.2) }}
+          style={{ ...box, ...codeCss(obj.theme), fontSize: obj.fontSize, borderRadius: obj.radius, padding: Math.round(obj.fontSize * 1.2) }}
         >
           <CodeView obj={obj} editing={editing} onResize={measure} />
         </div>
@@ -133,7 +139,7 @@ const ObjectView = memo(function ObjectView({ obj, asset, editing, interactive }
   }
 
   const content = editing ? (
-    <EditableText id={obj.id} initial={obj.text} onResize={obj.type === 'text' ? (h) => setHeight(obj.id, h) : undefined} />
+    <EditableText id={obj.id} initial={obj.text} onResize={obj.type === 'text' ? measure : undefined} />
   ) : obj.text ? (
     obj.text
   ) : interactive && obj.type === 'text' ? (
@@ -206,7 +212,7 @@ export const SlideView = memo(function SlideView({ slide, scale, interactive = f
             key={o.id}
             obj={o}
             asset={o.type === 'image' ? assets[o.assetId] : undefined}
-            editing={editingId === o.id && isEditable(o)}
+            editing={editingId === o.id}
             interactive={interactive}
           />
         ))}

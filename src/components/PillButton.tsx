@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
-type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'aria-label'> & {
+type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'aria-label' | 'className'> & {
   label: string
   /** ショートカットキー。あれば名前の横に小さく出す */
   kbd?: string
@@ -13,8 +13,8 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'aria-label
 }
 
 /** アイコンだけのボタン。ホバーすると角丸がそのままのびて名前を見せる */
-export function PillButton({ label, kbd, dir, quiet, on, className, children, ...rest }: Props) {
-  const cls = ['pill-btn', `to-${dir}`, on && 'is-on', quiet && 'is-quiet', className].filter(Boolean).join(' ')
+export function PillButton({ label, kbd, dir, quiet, on, children, ...rest }: Props) {
+  const cls = ['pill-btn', `to-${dir}`, on && 'is-on', quiet && 'is-quiet'].filter(Boolean).join(' ')
   return (
     <button {...rest} className={cls} aria-label={label} aria-keyshortcuts={kbd}>
       <span className="pill">

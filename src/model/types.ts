@@ -28,12 +28,8 @@ export interface TextStyle {
   lineHeight: number
 }
 
-interface ObjectBase {
+interface ObjectBase extends Rect {
   id: string
-  x: number
-  y: number
-  w: number
-  h: number
   /** 同じ値を持つオブジェクトは1つのグループとして扱う */
   groupId?: string
 }
@@ -90,7 +86,7 @@ export type ChartKind = (typeof CHART_KINDS)[number]
 /** 項目ごとの割合を表すグラフ（系列ではなく項目に色を付ける） */
 export const isPieKind = (k: ChartKind) => k === 'pie' || k === 'donut'
 
-export interface ChartSeries {
+interface ChartSeries {
   name: string
   color: string
   values: number[]

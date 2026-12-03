@@ -1,5 +1,5 @@
 import type {
-  ChartKind, ChartObject, CodeObject, ImageObject, KsbDocument, LineObject, ShapeObject, Slide, SlideObject, TableObject,
+  ChartKind, ChartObject, CodeObject, CodeTheme, ImageObject, KsbDocument, LineObject, ShapeObject, Slide, SlideObject, TableObject,
   TextObject, TextStyle,
 } from './types'
 import { SLIDE_H, SLIDE_W, lineBox } from './types'
@@ -23,9 +23,36 @@ export const SWATCHES = [
 ]
 
 /** グラフの系列に順番に使う色 */
-const CHART_COLORS = ['#6E56CF', '#F0457A', '#F5B94E', '#4FC48B', '#3B82F6', '#A99BEB', '#7B7887']
+export const CHART_COLORS = ['#6E56CF', '#F0457A', '#F5B94E', '#4FC48B', '#3B82F6', '#A99BEB', '#7B7887']
 /** i 番目の系列（円グラフなら項目）の既定の色。色が足りなければ最初から繰り返す */
 export const chartColor = (i: number) => CHART_COLORS[i % CHART_COLORS.length]
+
+export interface CodePalette {
+  background: string
+  text: string
+  lineNumber: string
+  /** 枠線（内側に 2px） */
+  border: string | undefined
+  tokens: Record<'keyword' | 'string' | 'number' | 'comment' | 'title' | 'builtIn' | 'type', string>
+}
+
+/** コードブロックの配色。編集画面（CSS 変数）と PowerPoint で共通。色分けのクラスとの対応は app.css と pptx.ts */
+export const CODE_PALETTES: Record<CodeTheme, CodePalette> = {
+  dark: {
+    background: '#1D1B26',
+    text: '#EEEDF3',
+    lineNumber: '#5E5B6B',
+    border: undefined,
+    tokens: { keyword: '#B4A5FF', string: '#8BD5A6', number: '#F5B94E', comment: '#6E6A7C', title: '#7FB4FF', builtIn: '#FF8FB1', type: '#FFC48B' },
+  },
+  light: {
+    background: '#F4F3F8',
+    text: '#1D1B26',
+    lineNumber: '#B0AEBA',
+    border: '#E6E4EE',
+    tokens: { keyword: '#6E56CF', string: '#1F8A5B', number: '#B8650A', comment: '#9A97A6', title: '#2563EB', builtIn: '#D1336A', type: '#A35A00' },
+  },
+}
 
 /** ページ番号を置く枠（右下）と文字。編集画面・発表・PDF・PowerPoint で共通 */
 export const SLIDE_NUMBER = {
@@ -171,7 +198,7 @@ export const createSlide = (objects: SlideObject[] = []): Slide => ({
   notes: '',
 })
 
-export const cloneObject = (o: SlideObject, dx = 0, dy = 0): SlideObject => ({
+export const cloneObject = (o: SlideObject, dx: number, dy: number): SlideObject => ({
   ...structuredClone(o),
   id: uid(),
   x: o.x + dx,
@@ -187,44 +214,5 @@ export const emptyDocument = (): KsbDocument => ({
   width: SLIDE_W,
   height: SLIDE_H,
   slides: [createSlide()],
-  slideNumbers: false,
-})
-
-/** 番号・見出し・本文をまとめたカード（グループ） */
-export const card = (x: number, n: string, head: string, body: string, y = 560): SlideObject[] => {
-  const groupId = uid()
-  const dy = y - 560
-  return [
-    createShape('rect', x, y, 520, 360, { groupId }),
-    createText(x + 48, 608 + dy, { groupId, w: 424, h: 36, text: n, style: textStyle({ fontSize: 24, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT }) }),
-    createText(x + 48, 680 + dy, { groupId, w: 424, h: 68, text: head, style: textStyle({ fontSize: 48, fontWeight: 700, lineHeight: 1.4 }) }),
-    createText(x + 48, 768 + dy, { groupId, w: 424, h: 96, text: body, style: textStyle({ fontSize: 30, color: PALETTE.muted, lineHeight: 1.6 }) }),
-  ]
-}
-
-/** 初回起動時に表示するサンプル */
-export const sampleDocument = (): KsbDocument => ({
-  version: 1,
-  title: 'はじめてのスライド',
-  width: SLIDE_W,
-  height: SLIDE_H,
-  slides: [
-    {
-      ...createSlide([
-        createShape('rect', 132, 340, 96, 10, { fill: PALETTE.accent, radius: 5 }),
-        createText(132, 120, { w: 900, h: 40, text: 'KSB', style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT }) }),
-        createText(132, 390, { w: 1600, h: 300, text: 'シンプルなスライド。\n情熱的な発表。', style: textStyle({ fontSize: 120, fontWeight: 900, lineHeight: 1.2 }) }),
-        createText(132, 760, { w: 1400, h: 60, text: 'ダブルクリックで文字を編集できます', style: textStyle({ fontSize: 40, color: PALETTE.muted }) }),
-      ]),
-      notes: '表紙。ここに話す内容をメモできます。',
-    },
-    createSlide([
-      createText(132, 120, { w: 900, h: 40, text: '02 — 方針', style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT }) }),
-      createText(132, 190, { w: 1500, h: 240, text: '文章をつかんで、\nキレイに並べる', style: textStyle({ fontSize: 88, fontWeight: 700, lineHeight: 1.3 }) }),
-      ...card(132, '01', '書く', '表もグラフもコードも書ける'),
-      ...card(700, '02', '並べる', '端・中央・等間隔に吸い付く'),
-      ...card(1268, '03', '見せる', 'ワンクリックでそのまま発表'),
-    ]),
-  ],
   slideNumbers: false,
 })

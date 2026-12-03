@@ -37,7 +37,7 @@ const TAB = '  '
 interface Props {
   obj: CodeObject
   editing: boolean
-  onResize?: () => void
+  onResize: () => void
 }
 
 /** コードブロック。編集中は、色分けした行の上に透明な textarea を重ねる */
@@ -61,9 +61,9 @@ export function CodeView({ obj, editing, onResize }: Props) {
   }, [editing])
 
   const code = editing ? draft : obj.code
-  // 言語が読み込まれたら色分けし直す
+  // 言語が読み込まれたら色分けし直す。読み込めなければ色なしのまま
   const [loaded, setLoaded] = useState<string | null>(null)
-  useEffect(() => void loadLanguage(obj.language).then(() => setLoaded(obj.language)), [obj.language])
+  useEffect(() => void loadLanguage(obj.language).then(() => setLoaded(obj.language), () => {}), [obj.language])
   const lines = useMemo(() => splitLines(highlight(code, obj.language)), [code, obj.language, loaded])
 
   const digits = String(lines.length).length
@@ -73,7 +73,7 @@ export function CodeView({ obj, editing, onResize }: Props) {
   const update = (v: string) => {
     latest.current = v
     setDraft(v)
-    requestAnimationFrame(() => onResize?.())
+    requestAnimationFrame(() => onResize())
   }
 
   return (

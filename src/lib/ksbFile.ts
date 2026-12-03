@@ -9,8 +9,8 @@ import { KsbFormatError, parseDocument, usedAssetIds } from './docJson'
  *   assets/<id>.<拡張子> … 画像
  */
 
-export const KSB_FORMAT = 'ksb'
-export const KSB_VERSION = 1
+const KSB_FORMAT = 'ksb'
+const KSB_VERSION = 1
 
 interface ManifestAsset {
   id: string

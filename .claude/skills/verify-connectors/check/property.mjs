@@ -56,7 +56,7 @@ const resizeGesture = ({ handle, frames, keys, scale }) => {
   for (const { dx, dy } of frames) {
     const { rect } = resizeFrame(r0, handle, obj.type === 'image', others, dx, dy, keys, scale)
     liveTx((d) => {
-      const o = d.slides.find((x) => x.id === get().slideId).objects.find((x) => x.id === id)
+      const o = findObject(d.slides, id)
       o.x = rect.x
       o.w = rect.w
       if (!isAutoHeight(o)) {
@@ -81,7 +81,7 @@ const endpointGesture = ({ which, frames, keys, scale }, acted) => {
     if (line?.type !== 'line') break
     const { box, hit } = endpointFrame(line, which, pointAt(ptr), currentSlide().objects, keys, scale)
     liveTx((d) => {
-      const o = d.slides.find((x) => x.id === get().slideId).objects.find((x) => x.id === id)
+      const o = findObject(d.slides, id)
       if (o?.type !== 'line') return
       Object.assign(o, box)
       if (hit) o[key] = { id: hit.id, anchor: hit.anchor }

@@ -47,7 +47,7 @@ export const FONTS = [
 ] as const satisfies readonly FontDef[]
 
 export type FontFamily = (typeof FONTS)[number]['family']
-export type Font = (typeof FONTS)[number]
+type Font = (typeof FONTS)[number]
 
 const BY_FAMILY = new Map<string, Font>(FONTS.map((f) => [f.family, f]))
 

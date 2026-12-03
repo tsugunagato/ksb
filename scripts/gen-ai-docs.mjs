@@ -9,7 +9,7 @@ const ROOT = new URL('..', import.meta.url)
 const SITE = 'https://tsugunagato.github.io/ksb/'
 const load = async (p) => (await runnerImport(p, { configFile: false, logLevel: 'silent' })).module
 const { OBJECT_DEFAULTS, FIELD_VALUES, STYLE_KEYS, EXTRA_KEYS, FLOW_GAP, parseDocument } = await load('/src/lib/docJson.ts')
-const { PALETTE, SWATCHES, chartColor, createSlide } = await load('/src/model/factory.ts')
+const { PALETTE, SWATCHES, CHART_COLORS, createSlide } = await load('/src/model/factory.ts')
 const { FONTS, FONT_KINDS } = await load('/src/model/fonts.ts')
 const { LANGUAGES } = await load('/src/lib/highlight.ts')
 const { LAYOUTS, MARGIN, TOP } = await load('/src/model/templates.ts')
@@ -135,7 +135,7 @@ ${FONTS.map((f) => `| ${f.family} | ${FONT_KINDS[f.kind].label} | ${f.weights.jo
 
 - 基本：${Object.entries(PALETTE).map(([k, v]) => `${k} ${v}`).join('、')}
 - 色見本：${SWATCHES.join(' ')}
-- グラフの系列色（順に使う）：${Array.from({ length: 7 }, (_, i) => chartColor(i)).join(' ')}
+- グラフの系列色（順に使う）：${CHART_COLORS.join(' ')}
 
 ## 組み方のこつ
 

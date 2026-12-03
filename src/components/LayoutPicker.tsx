@@ -1,29 +1,21 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { SLIDE_W } from '../model/types'
 import { LAYOUTS } from '../model/templates'
 import { useEditor } from '../store/store'
-import { addSlide } from '../store/actions'
+import { addSlide, closeModal } from '../store/actions'
 import { SlideView } from './SlideView'
 
 const THUMB_W = 176
-const close = () => useEditor.setState({ layoutPicker: false })
 
 /** スライドを追加するときに選ぶテンプレートの一覧 */
 export function LayoutPicker() {
-  const open = useEditor((s) => s.layoutPicker)
+  const open = useEditor((s) => s.modal?.kind === 'layouts')
   // 見本は開くたびに作る（IDは追加するときに作り直す）
   const previews = useMemo(() => (open ? LAYOUTS.map((l) => ({ ...l, slide: l.make() })) : []), [open])
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
-
   if (!open) return null
   return (
-    <div className="picker-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+    <div className="picker-back" onPointerDown={(e) => e.target === e.currentTarget && closeModal()}>
       <div className="float layout-picker" role="dialog" aria-label="テンプレート">
         <h4>テンプレート</h4>
         <div className="layout-grid">
@@ -33,7 +25,7 @@ export function LayoutPicker() {
               className="layout-item"
               onClick={() => {
                 addSlide(l.make())
-                close()
+                closeModal()
               }}
             >
               <SlideView slide={l.slide} scale={THUMB_W / SLIDE_W} />
