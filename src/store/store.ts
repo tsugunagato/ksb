@@ -29,6 +29,8 @@ export interface EditorState {
   dataEditorId: string | null
   /** レイアウトを選ぶ画面を開いているか */
   layoutPicker: boolean
+  /** PowerPoint への書き出しで、フォントを選ぶ画面を開いているか */
+  pptxDialog: boolean
   file: FileInfo
   presenting: null | 'fullscreen' | 'presenter'
   presentIndex: number
@@ -52,6 +54,7 @@ export const useEditor = create<EditorState>(() => ({
   editing: null,
   dataEditorId: null,
   layoutPicker: false,
+  pptxDialog: false,
   file: { handle: null, name: null, savedDoc: initialDoc },
   presenting: null,
   presentIndex: 0,

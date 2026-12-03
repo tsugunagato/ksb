@@ -21,7 +21,7 @@ const stepSlide = (delta: number) => {
 
 const onKeyDown = (e: KeyboardEvent) => {
   const s = get()
-  if (s.presenting || s.printing || s.dataEditorId || s.layoutPicker) return
+  if (s.presenting || s.printing || s.dataEditorId || s.layoutPicker || s.pptxDialog) return
   const mod = e.metaKey || e.ctrlKey
   const k = e.key.toLowerCase()
 

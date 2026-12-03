@@ -4,7 +4,7 @@ import { emptyDocument } from '../model/factory'
 import { decodeKsb, encodeKsb, KsbFormatError, usedAssetIds, type RawAsset } from '../lib/ksbFile'
 import { isDirty, loadDocument, showToast, useEditor } from './store'
 import { pickFiles } from '../lib/pickFiles'
-import type { ImageInfo } from '../lib/pptx'
+import type { ImageInfo, PptxFonts } from '../lib/pptx'
 import { readImageSize } from './actions'
 
 const get = useEditor.getState
@@ -94,7 +94,7 @@ const dataUrl = (blob: Blob) =>
   })
 
 /** 書き出しは保存とは別の扱い（未保存の変更の有無は変えない） */
-export const exportPptx = async () => {
+export const exportPptx = async (fonts: PptxFonts) => {
   const { doc, assets } = get()
   try {
     // pptxgenjs と変換処理は、書き出すときにだけ読み込む
@@ -106,7 +106,7 @@ export const exportPptx = async () => {
       const data = await dataUrl(new Blob([a.bytes as BlobPart], { type: a.mime }))
       images[id] = { data, ...(await readImageSize(a.url)) }
     }
-    const bytes = (await buildPptx(Pptx, doc, images).write({ outputType: 'uint8array' })) as Uint8Array
+    const bytes = (await buildPptx(Pptx, doc, images, fonts).write({ outputType: 'uint8array' })) as Uint8Array
     download(bytes, `${doc.title}.pptx`, PPTX_MIME)
     showToast('PowerPointに書き出しました')
   } catch {

@@ -35,12 +35,32 @@ const hex = (c: string | null | undefined): string | undefined => {
   return h.toUpperCase()
 }
 
-/** CSS の font-family の最初の書体名 */
-const fontFace = (family: string) => family.split(',')[0].trim().replace(/^["']|["']$/g, '')
+/**
+ * 書き出すフォント。
+ * - 'system': ksb の Web フォントを、Windows と Office にはじめから入っている書体に置き換える。渡した相手の PC でも崩れない
+ * - 'ksb': ksb と同じ書体名のまま。相手の PC に入っていなければ PowerPoint が別の書体（日本語ではたいてい明朝体）で表示する
+ */
+export type PptxFonts = 'system' | 'ksb'
+
+const CODE_FONT = 'JetBrains Mono'
+
+const SYSTEM_FONT: Record<string, string> = {
+  'Zen Kaku Gothic New': 'Yu Gothic',
+  Inter: 'Yu Gothic',
+  [CODE_FONT]: 'Consolas',
+}
+
+/** CSS の font-family を PowerPoint の書体名にする */
+type Face = (family: string) => string
+
+const faceFor = (fonts: PptxFonts): Face => (family) => {
+  const first = family.split(',')[0].trim().replace(/^["']|["']$/g, '')
+  return fonts === 'system' ? (SYSTEM_FONT[first] ?? first) : first
+}
 
 /** 文字の見た目。行の高さは「固定値」で指定する（CSS の line-height と同じく、行の間隔を px で決める） */
-const textProps = (s: TextStyle) => ({
-  fontFace: fontFace(s.fontFamily),
+const textProps = (s: TextStyle, face: Face) => ({
+  fontFace: face(s.fontFamily),
   fontSize: pt(s.fontSize),
   bold: s.fontWeight >= 600,
   color: hex(s.color),
@@ -51,9 +71,9 @@ const textProps = (s: TextStyle) => ({
 
 // ── オブジェクトごとの変換 ──
 
-const addText = (slide: Slide, o: TextObject) => {
+const addText = (slide: Slide, o: TextObject, face: Face) => {
   if (!o.text) return
-  slide.addText(o.text, { ...box(o), ...textProps(o.style), margin: 0, wrap: true, fit: 'none' })
+  slide.addText(o.text, { ...box(o), ...textProps(o.style, face), margin: 0, wrap: true, fit: 'none' })
 }
 
 interface BoxedText {
@@ -96,7 +116,7 @@ const addBox = (
   })
 }
 
-const addShape = (pptx: PptxGenJS, slide: Slide, o: ShapeObject) =>
+const addShape = (pptx: PptxGenJS, slide: Slide, o: ShapeObject, face: Face) =>
   addBox(
     pptx,
     slide,
@@ -110,7 +130,7 @@ const addShape = (pptx: PptxGenJS, slide: Slide, o: ShapeObject) =>
       padding: 24,
     },
     o.text,
-    textProps(o.style),
+    textProps(o.style, face),
   )
 
 const LINE_END: Record<LineEnd, PptxGenJS.ShapeLineProps['endArrowType']> = {
@@ -133,7 +153,7 @@ const addLine = (pptx: PptxGenJS, slide: Slide, o: LineObject) =>
     },
   })
 
-const addTable = (slide: Slide, o: TableObject) => {
+const addTable = (slide: Slide, o: TableObject, face: Face) => {
   const s = o.style
   // TableView と同じ余白
   const padY = Math.round(s.fontSize * 0.5)
@@ -160,14 +180,14 @@ const addTable = (slide: Slide, o: TableObject) => {
     rowH: natural.map((h) => inch(h * k)),
     // セルの余白は上・右・下・左の順にインチで渡す（1in 以上だとポイントと見なされる）
     margin: [inch(padY), inch(padX), inch(padY), inch(padX)],
-    ...textProps(s),
+    ...textProps(s, face),
     valign: 'top',
   })
 }
 
 const KIND: Record<ChartObject['kind'], PptxGenJS.CHART_NAME> = { bar: 'bar', line: 'line', pie: 'pie', donut: 'doughnut' }
 
-const addChart = (slide: Slide, o: ChartObject) => {
+const addChart = (slide: Slide, o: ChartObject, face: Face) => {
   const s = o.style
   const pie = isPieKind(o.kind)
   const n = o.labels.length
@@ -179,7 +199,7 @@ const addChart = (slide: Slide, o: ChartObject) => {
   }))
   const type = KIND[o.kind]
   const color = hex(s.color)
-  const font = fontFace(s.fontFamily)
+  const font = face(s.fontFamily)
   const size = pt(s.fontSize)
   // ChartView: 棒は帯の 72%、線は fontSize×0.16（最低 3px）
   const lineW = Math.max(3, s.fontSize * 0.16)
@@ -300,7 +320,7 @@ const codeLines = (o: CodeObject, palette: CodePalette): CodeRun[][] => {
   return lines
 }
 
-const addCode = (pptx: PptxGenJS, slide: Slide, o: CodeObject) => {
+const addCode = (pptx: PptxGenJS, slide: Slide, o: CodeObject, face: Face) => {
   const palette = CODE_PALETTES[o.theme]
   const lines = codeLines(o, palette)
   const digits = String(lines.length).length
@@ -331,7 +351,7 @@ const addCode = (pptx: PptxGenJS, slide: Slide, o: CodeObject) => {
     },
     runs,
     {
-      fontFace: 'JetBrains Mono',
+      fontFace: face(CODE_FONT),
       fontSize: pt(o.fontSize),
       color: hex(palette.text),
       align: 'left',
@@ -370,21 +390,21 @@ const addImage = (slide: Slide, o: ImageObject, img: ImageInfo | undefined) => {
   })
 }
 
-const addObject = (pptx: PptxGenJS, slide: Slide, o: SlideObject, images: Record<string, ImageInfo>) => {
+const addObject = (pptx: PptxGenJS, slide: Slide, o: SlideObject, images: Record<string, ImageInfo>, face: Face) => {
   switch (o.type) {
     case 'text':
-      return addText(slide, o)
+      return addText(slide, o, face)
     case 'rect':
     case 'ellipse':
-      return addShape(pptx, slide, o)
+      return addShape(pptx, slide, o, face)
     case 'line':
       return addLine(pptx, slide, o)
     case 'table':
-      return addTable(slide, o)
+      return addTable(slide, o, face)
     case 'chart':
-      return addChart(slide, o)
+      return addChart(slide, o, face)
     case 'code':
-      return addCode(pptx, slide, o)
+      return addCode(pptx, slide, o, face)
     case 'image':
       return addImage(slide, o, images[o.assetId])
     default: {
@@ -398,14 +418,20 @@ const addObject = (pptx: PptxGenJS, slide: Slide, o: SlideObject, images: Record
  * ksb の文書を PowerPoint の文書にする。グループはほどいて並べる（pptxgenjs にグループがないため）。
  * 線と図形のつながりは残らない（位置はそのまま）。
  */
-export const buildPptx = (Pptx: typeof PptxGenJS, doc: KsbDocument, images: Record<string, ImageInfo>): PptxGenJS => {
+export const buildPptx = (
+  Pptx: typeof PptxGenJS,
+  doc: KsbDocument,
+  images: Record<string, ImageInfo>,
+  fonts: PptxFonts,
+): PptxGenJS => {
+  const face = faceFor(fonts)
   const pptx = new Pptx()
   pptx.layout = 'LAYOUT_WIDE'
   pptx.title = doc.title
   for (const s of doc.slides) {
     const slide = pptx.addSlide()
     slide.background = { color: hex(s.background) ?? 'FFFFFF' }
-    for (const o of s.objects) addObject(pptx, slide, o, images)
+    for (const o of s.objects) addObject(pptx, slide, o, images, face)
     if (s.notes) slide.addNotes(s.notes)
   }
   return pptx

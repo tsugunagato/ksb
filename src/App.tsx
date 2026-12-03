@@ -11,6 +11,7 @@ import { Filmstrip, Toast, ZoomControl } from './components/Filmstrip'
 import { Presentation, PrintView } from './components/Presentation'
 import { ChartDataEditor } from './components/ChartDataEditor'
 import { LayoutPicker } from './components/LayoutPicker'
+import { PptxExportDialog } from './components/PptxExportDialog'
 
 /** キャンバス以外に落とされたファイル：.ksb なら開き、画像なら中央に置く */
 const useFileDrop = () =>
@@ -51,6 +52,7 @@ export function App() {
         <ZoomControl />
         <ChartDataEditor />
         <LayoutPicker />
+        <PptxExportDialog />
       </div>
       <Toast />
       <Presentation />

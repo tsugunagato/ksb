@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { isDirty, redo, undo, useEditor } from '../store/store'
 import { setTitle } from '../store/actions'
-import { exportPptx, newDocument, openWithPicker, save, saveAs } from '../store/fileActions'
+import { newDocument, openWithPicker, save, saveAs } from '../store/fileActions'
 import { exportPdf, startPresentation } from '../store/presentation'
 import { currentTheme, toggleTheme } from '../lib/theme'
 import { Icon } from './Icon'
@@ -79,7 +79,7 @@ function FileMenu({ onClose }: { onClose: () => void }) {
       {item('名前を付けて保存…', 'save', saveAs, `⇧${MOD}S`)}
       <div className="menu-sep" />
       {item('PDFに書き出し', 'pdf', exportPdf, `${MOD}P`)}
-      {item('PowerPointに書き出し', 'pptx', exportPptx)}
+      {item('PowerPointに書き出し…', 'pptx', () => useEditor.setState({ pptxDialog: true }))}
     </div>
   )
 }

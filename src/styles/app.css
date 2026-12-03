@@ -407,6 +407,18 @@ button:disabled { cursor: default; opacity: .35; }
 .btn.primary { background: var(--text); color: var(--bg); }
 .btn.primary:hover { opacity: .9; }
 
+/* PowerPoint に書き出すときのフォントの選択 */
+.pptx-dialog { width: 460px; }
+.choice-list { display: flex; flex-direction: column; gap: 8px; padding: 4px 16px 4px; }
+.choice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: var(--r-md); text-align: left; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.choice:hover { background: var(--hover); }
+.choice.is-on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.choice i { flex: none; width: 16px; height: 16px; margin-top: 1px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.choice.is-on i { box-shadow: inset 0 0 0 5px var(--accent); }
+.choice span { display: flex; flex-direction: column; gap: 4px; }
+.choice b { font-size: 13px; font-weight: 600; }
+.choice small { font-size: 12px; line-height: 1.6; color: var(--muted); }
+
 .data-editor { width: 720px; }
 .grid-wrap { overflow: auto; padding: 0 20px; min-height: 0; }
 .grid { border-collapse: separate; border-spacing: 0; }
