@@ -1,8 +1,8 @@
 import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react'
-import type { Asset, Slide, SlideObject, TextStyle } from '../model/types'
+import type { Asset, CodeTheme, Slide, SlideObject, TextStyle } from '../model/types'
 import { SLIDE_H, SLIDE_W, findObject, isAutoHeight } from '../model/types'
 import { fontCss } from '../model/fonts'
-import { SLIDE_NUMBER } from '../model/factory'
+import { CODE_PALETTES, SLIDE_NUMBER } from '../model/factory'
 import { patchSilently, useEditor } from '../store/store'
 import { finishEditing } from '../store/editing'
 import { focusAll } from '../lib/focus'
@@ -23,6 +23,16 @@ const textCss = (s: TextStyle): CSSProperties => ({
 })
 
 const V_ALIGN = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } as const
+
+/** コードの配色を CSS 変数で渡す（色分けのクラスとの対応は app.css） */
+const codeCss = (theme: CodeTheme): CSSProperties => {
+  const p = CODE_PALETTES[theme]
+  const vars = { background: p.background, text: p.text, ln: p.lineNumber, ...p.tokens }
+  return {
+    ...Object.fromEntries(Object.entries(vars).map(([k, c]) => [`--code-${k}`, c])),
+    boxShadow: p.border ? `inset 0 0 0 2px ${p.border}` : undefined,
+  }
+}
 
 /** 編集中の文字。中身は DOM に任せ、React には触らせない（入力中に書き戻されないように） */
 function EditableText({ id, initial, onResize }: { id: string; initial: string; onResize: () => void }) {
@@ -103,7 +113,7 @@ const ObjectView = memo(function ObjectView({ obj, asset, editing, interactive }
           ref={ref}
           className={`obj obj-code code-${obj.theme}`}
           data-obj={obj.id}
-          style={{ ...box, fontSize: obj.fontSize, borderRadius: obj.radius, padding: Math.round(obj.fontSize * 1.2) }}
+          style={{ ...box, ...codeCss(obj.theme), fontSize: obj.fontSize, borderRadius: obj.radius, padding: Math.round(obj.fontSize * 1.2) }}
         >
           <CodeView obj={obj} editing={editing} onResize={measure} />
         </div>

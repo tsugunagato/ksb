@@ -1,11 +1,11 @@
 import type PptxGenJS from 'pptxgenjs'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type {
-  ChartObject, CodeObject, CodeTheme, ImageObject, KsbDocument, LineEnd, LineObject, Rect, ShapeObject, SlideObject,
+  ChartObject, CodeObject, ImageObject, KsbDocument, LineEnd, LineObject, Rect, ShapeObject, SlideObject,
   TableObject, TextObject, TextStyle,
 } from '../model/types'
 import { isPieKind } from '../model/types'
-import { SLIDE_NUMBER, chartColor } from '../model/factory'
+import { CODE_PALETTES, SLIDE_NUMBER, chartColor, type CodePalette } from '../model/factory'
 import { CODE_FONT, FONT_KINDS, fontOf, type FontFamily } from '../model/fonts'
 import { highlight } from './highlight'
 
@@ -229,7 +229,7 @@ const addChart = (slide: Slide, o: ChartObject, face: Face) => {
 
 // ── コードブロック ──
 
-/** 色分けの種類。app.css の .hljs-* の組み合わせと同じ（クラスがすべてそろったら当たり） */
+/** 色分けの種類。app.css の .obj-code .hljs-* の組み合わせと同じ（クラスがすべてそろったら当たり） */
 const TOKEN_CLASSES: [string[], keyof CodePalette['tokens']][] = [
   [['hljs-keyword'], 'keyword'], [['hljs-selector-tag'], 'keyword'], [['hljs-literal'], 'keyword'],
   [['hljs-string'], 'string'], [['hljs-regexp'], 'string'], [['hljs-addition'], 'string'],
@@ -239,33 +239,6 @@ const TOKEN_CLASSES: [string[], keyof CodePalette['tokens']][] = [
   [['hljs-built_in'], 'builtIn'], [['hljs-name'], 'builtIn'], [['hljs-deletion'], 'builtIn'], [['hljs-variable', 'language_'], 'builtIn'],
   [['hljs-type'], 'type'], [['hljs-params'], 'type'], [['hljs-meta'], 'type'],
 ]
-
-interface CodePalette {
-  background: string
-  text: string
-  lineNumber: string
-  /** 枠線（内側に 2px） */
-  border: string | undefined
-  tokens: Record<'keyword' | 'string' | 'number' | 'comment' | 'title' | 'builtIn' | 'type', string>
-}
-
-/** app.css の .code-dark / .code-light の色をそのまま写したもの。あちらを変えたらこちらも変える */
-const CODE_PALETTES: Record<CodeTheme, CodePalette> = {
-  dark: {
-    background: '#1D1B26',
-    text: '#EEEDF3',
-    lineNumber: '#5E5B6B',
-    border: undefined,
-    tokens: { keyword: '#B4A5FF', string: '#8BD5A6', number: '#F5B94E', comment: '#6E6A7C', title: '#7FB4FF', builtIn: '#FF8FB1', type: '#FFC48B' },
-  },
-  light: {
-    background: '#F4F3F8',
-    text: '#1D1B26',
-    lineNumber: '#B0AEBA',
-    border: '#E6E4EE',
-    tokens: { keyword: '#6E56CF', string: '#1F8A5B', number: '#B8650A', comment: '#9A97A6', title: '#2563EB', builtIn: '#D1336A', type: '#A35A00' },
-  },
-}
 
 interface CodeRun {
   text: string

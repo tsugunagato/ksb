@@ -1,5 +1,5 @@
 import type {
-  ChartKind, ChartObject, CodeObject, ImageObject, KsbDocument, LineObject, ShapeObject, Slide, SlideObject, TableObject,
+  ChartKind, ChartObject, CodeObject, CodeTheme, ImageObject, KsbDocument, LineObject, ShapeObject, Slide, SlideObject, TableObject,
   TextObject, TextStyle,
 } from './types'
 import { SLIDE_H, SLIDE_W, lineBox } from './types'
@@ -26,6 +26,33 @@ export const SWATCHES = [
 export const CHART_COLORS = ['#6E56CF', '#F0457A', '#F5B94E', '#4FC48B', '#3B82F6', '#A99BEB', '#7B7887']
 /** i 番目の系列（円グラフなら項目）の既定の色。色が足りなければ最初から繰り返す */
 export const chartColor = (i: number) => CHART_COLORS[i % CHART_COLORS.length]
+
+export interface CodePalette {
+  background: string
+  text: string
+  lineNumber: string
+  /** 枠線（内側に 2px） */
+  border: string | undefined
+  tokens: Record<'keyword' | 'string' | 'number' | 'comment' | 'title' | 'builtIn' | 'type', string>
+}
+
+/** コードブロックの配色。編集画面（CSS 変数）と PowerPoint で共通。色分けのクラスとの対応は app.css と pptx.ts */
+export const CODE_PALETTES: Record<CodeTheme, CodePalette> = {
+  dark: {
+    background: '#1D1B26',
+    text: '#EEEDF3',
+    lineNumber: '#5E5B6B',
+    border: undefined,
+    tokens: { keyword: '#B4A5FF', string: '#8BD5A6', number: '#F5B94E', comment: '#6E6A7C', title: '#7FB4FF', builtIn: '#FF8FB1', type: '#FFC48B' },
+  },
+  light: {
+    background: '#F4F3F8',
+    text: '#1D1B26',
+    lineNumber: '#B0AEBA',
+    border: '#E6E4EE',
+    tokens: { keyword: '#6E56CF', string: '#1F8A5B', number: '#B8650A', comment: '#9A97A6', title: '#2563EB', builtIn: '#D1336A', type: '#A35A00' },
+  },
+}
 
 /** ページ番号を置く枠（右下）と文字。編集画面・発表・PDF・PowerPoint で共通 */
 export const SLIDE_NUMBER = {
