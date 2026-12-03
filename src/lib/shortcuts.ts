@@ -25,9 +25,9 @@ const stepSlide = (delta: number) => {
 
 const onKeyDown = (e: KeyboardEvent) => {
   const s = get()
-  // ダイアログを開いているあいだは Esc で閉じるだけ
+  // ダイアログを開いているあいだは Esc で閉じるだけ（変換中の Esc は変換の取り消し）
   if (s.modal) {
-    if (e.key === 'Escape') closeModal()
+    if (e.key === 'Escape' && !e.isComposing) closeModal()
     return
   }
   if (s.presenting || s.printing) return

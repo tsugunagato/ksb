@@ -1076,4 +1076,24 @@ export const JOURNEYS = {
     },
   },
 
+  'dialog-ime-esc': {
+    about: 'in the chart data editor, Esc while an IME composition is open cancels the composition and keeps the dialog; Esc after it closes the dialog',
+    async run({ page, expect }) {
+      await page.getByRole('button', { name: 'グラフを挿入', exact: true }).click()
+      await page.locator('.ctx').getByRole('button', { name: 'データを編集' }).click()
+      const dialog = page.getByRole('dialog', { name: 'グラフのデータ', exact: true })
+      await page.locator('[data-grid="1,0"]').click()
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Input.imeSetComposition', { text: 'か', selectionStart: 1, selectionEnd: 1 })
+      const composing = page.evaluate(() => new Promise((r) => addEventListener('keydown', (e) => r(e.isComposing), { once: true, capture: true })))
+      await page.keyboard.press('Escape')
+      expect((await composing) === true, 'the Esc keydown arrives with isComposing')
+      expect(await dialog.isVisible(), 'Esc during the composition keeps the dialog open')
+      await cdp.send('Input.insertText', { text: 'か' })
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'detached' })
+      expect(true, 'Esc after the composition closes the dialog')
+    },
+  },
+
 }
