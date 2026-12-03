@@ -400,10 +400,16 @@ function SlidePanel() {
           onBlur={() => notes !== slide.notes && updateSlide((s) => { s.notes = notes }, slide.id)}
         />
       </Section>
-      <Section title="このスライド">
-        <div className="icon-grid">
-          <IconButton icon="copy" title="スライドを複製" onClick={() => duplicateSlide(slide.id)} />
-          <IconButton icon="trash" title="スライドを削除" onClick={() => deleteSlide(slide.id)} />
+      <Section title="スライドの操作">
+        <div className="action-row">
+          <button onClick={() => duplicateSlide(slide.id)}>
+            <Icon name="copy" size={16} />
+            複製
+          </button>
+          <button className="is-danger" onClick={() => deleteSlide(slide.id)}>
+            <Icon name="trash" size={16} />
+            削除
+          </button>
         </div>
       </Section>
     </>
