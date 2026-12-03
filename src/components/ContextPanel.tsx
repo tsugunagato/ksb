@@ -3,7 +3,7 @@ import type { Draft } from 'immer'
 import type {
   ChartKind, ChartObject, CodeObject, ImageObject, LineEnd, LineObject, SlideObject, TableObject, TextAlign, TextStyle, VAlign,
 } from '../model/types'
-import { hasStyle, isAutoHeight, isShape, isPieKind } from '../model/types'
+import { TEXT_ALIGNS, V_ALIGNS, hasStyle, isAutoHeight, isShape, isPieKind } from '../model/types'
 import { SWATCHES } from '../model/factory'
 import { FONT_KINDS, FONTS, fontCss, type FontFamily, type FontKind } from '../model/fonts'
 import { loadFontPreviews } from '../lib/webFonts'
@@ -163,6 +163,9 @@ const TYPE_LABEL: Record<SlideObject['type'], { label: string; icon: IconName }>
   line: { label: '線', icon: 'line' },
 }
 
+const TEXT_ALIGN_LABEL: Record<TextAlign, string> = { left: '左寄せ', center: '中央寄せ', right: '右寄せ' }
+const V_ALIGN_LABEL: Record<VAlign, string> = { top: '上', middle: '上下中央', bottom: '下' }
+
 const setTextStyle = (fn: (s: Draft<TextStyle>) => void) =>
   updateSelected((o) => {
     if (hasStyle(o)) fn(o.style)
@@ -290,9 +293,8 @@ function ObjectPanel({ objs }: { objs: SlideObject[] }) {
   const box = boundsOf(objs)
   const multi = objs.length > 1
   const grouped = objs.some((o) => o.groupId)
-  const texts = objs.filter(hasStyle)
   const shapes = objs.filter(isShape)
-  const textObj = texts[0]
+  const textObj = objs.find(hasStyle)
   const oneGroup = multi && objs.every((o) => o.groupId && o.groupId === first.groupId)
   const head = !multi
     ? TYPE_LABEL[first.type]
@@ -371,22 +373,22 @@ function ObjectPanel({ objs }: { objs: SlideObject[] }) {
             )}
           </div>
           {textObj.type !== 'chart' && (
-            <div className="seg">
-              <IconButton icon="bold" title="太字" on={textObj.style.fontWeight >= 700} onClick={() => setTextStyle((s) => { s.fontWeight = textObj.style.fontWeight >= 700 ? 500 : 700 })} />
-              <IconButton icon="italic" title="斜体" on={textObj.style.italic} onClick={() => setTextStyle((s) => { s.italic = !textObj.style.italic })} />
-              <IconButton icon="strike" title="取り消し線" on={textObj.style.strike} onClick={() => setTextStyle((s) => { s.strike = !textObj.style.strike })} />
-            </div>
-          )}
-          {textObj.type !== 'chart' && (
-          <div className="seg">
-            {(['left', 'center', 'right'] as TextAlign[]).map((a) => (
-              <IconButton key={a} icon={`tx-${a[0]}` as IconName} title={{ left: '左寄せ', center: '中央寄せ', right: '右寄せ' }[a]} on={textObj.style.align === a} onClick={() => setTextStyle((s) => { s.align = a })} />
-            ))}
-            {shapes.length > 0 &&
-              (['top', 'middle', 'bottom'] as VAlign[]).map((v) => (
-                <IconButton key={v} icon={`va-${v[0]}` as IconName} title={{ top: '上', middle: '上下中央', bottom: '下' }[v]} on={textObj.style.vAlign === v} onClick={() => setTextStyle((s) => { s.vAlign = v })} />
-              ))}
-          </div>
+            <>
+              <div className="seg">
+                <IconButton icon="bold" title="太字" on={textObj.style.fontWeight >= 700} onClick={() => setTextStyle((s) => { s.fontWeight = textObj.style.fontWeight >= 700 ? 500 : 700 })} />
+                <IconButton icon="italic" title="斜体" on={textObj.style.italic} onClick={() => setTextStyle((s) => { s.italic = !textObj.style.italic })} />
+                <IconButton icon="strike" title="取り消し線" on={textObj.style.strike} onClick={() => setTextStyle((s) => { s.strike = !textObj.style.strike })} />
+              </div>
+              <div className="seg">
+                {TEXT_ALIGNS.map((a) => (
+                  <IconButton key={a} icon={`tx-${a[0]}` as IconName} title={TEXT_ALIGN_LABEL[a]} on={textObj.style.align === a} onClick={() => setTextStyle((s) => { s.align = a })} />
+                ))}
+                {shapes.length > 0 &&
+                  V_ALIGNS.map((v) => (
+                    <IconButton key={v} icon={`va-${v[0]}` as IconName} title={V_ALIGN_LABEL[v]} on={textObj.style.vAlign === v} onClick={() => setTextStyle((s) => { s.vAlign = v })} />
+                  ))}
+              </div>
+            </>
           )}
         </Section>
       )}

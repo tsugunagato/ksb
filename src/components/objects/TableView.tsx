@@ -3,6 +3,7 @@ import { findObject, type TableObject } from '../../model/types'
 import { useEditor } from '../../store/store'
 import { moveCell, setCell } from '../../store/editing'
 import { addTableRow } from '../../store/actions'
+import { focusAll } from '../../lib/focus'
 
 interface CellEditorProps {
   id: string
@@ -20,12 +21,7 @@ function CellEditor({ id, row, col, initial, onResize }: CellEditorProps) {
   useLayoutEffect(() => {
     const el = ref.current!
     el.textContent = initial
-    el.focus()
-    const range = document.createRange()
-    range.selectNodeContents(el)
-    const sel = window.getSelection()
-    sel?.removeAllRanges()
-    sel?.addRange(range)
+    focusAll(el)
     // ほかのセルへ移ったときや編集を終えたときに確定する
     return () => setCell(id, row, col, latest.current)
   }, [])

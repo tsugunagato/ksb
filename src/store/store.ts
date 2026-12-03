@@ -38,6 +38,9 @@ interface EditorState {
   printing: boolean
 }
 
+/** 表示倍率の下限と上限 */
+export const clampZoom = (z: number) => Math.min(4, Math.max(0.1, z))
+
 const HISTORY_LIMIT = 200
 const initialDoc = sampleDocument()
 

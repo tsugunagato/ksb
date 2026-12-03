@@ -6,9 +6,7 @@ import { exportPdf, startPresentation } from '../store/presentation'
 import { currentTheme, toggleTheme } from '../lib/theme'
 import { Icon, type IconName } from './Icon'
 import { PillButton } from './PillButton'
-
-/** 関数を毎回作り直すと、描き直すたびにフォーカスが戻ってしまう */
-const focusOnMount = (el: HTMLElement | null) => el?.focus()
+import { focusOnMount } from '../lib/focus'
 
 const MOD = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl+'
 

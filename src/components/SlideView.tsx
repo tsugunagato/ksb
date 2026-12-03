@@ -5,6 +5,7 @@ import { fontCss } from '../model/fonts'
 import { SLIDE_NUMBER } from '../model/factory'
 import { patchSilently, useEditor } from '../store/store'
 import { finishEditing } from '../store/editing'
+import { focusAll } from '../lib/focus'
 import { CodeView } from './objects/CodeView'
 import { TableView } from './objects/TableView'
 import { ChartView } from './objects/ChartView'
@@ -30,12 +31,7 @@ function EditableText({ id, initial, onResize }: { id: string; initial: string; 
   useLayoutEffect(() => {
     const el = ref.current!
     el.textContent = initial
-    el.focus()
-    const range = document.createRange()
-    range.selectNodeContents(el)
-    const sel = window.getSelection()
-    sel?.removeAllRanges()
-    sel?.addRange(range)
+    focusAll(el)
     // ほかをクリックして編集が終わったとき（blur が来ない場合がある）にも確定する
     return () => finishEditing(id, latest.current)
     // 初期値は編集開始時の1回だけ使う

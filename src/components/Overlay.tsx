@@ -5,8 +5,7 @@ import { boundsOf } from '../lib/geometry'
 import type { Guide } from '../lib/snap'
 import type { DrawTool } from '../store/store'
 import { SIDES, anchorPoint, type BindHit, type Point } from '../lib/connectors'
-
-const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
+import { HANDLES } from '../lib/gestures'
 
 export type Draft =
   | { type: Exclude<DrawTool, 'line'>; rect: Rect }

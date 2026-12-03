@@ -14,7 +14,8 @@ const frame = { w: SLIDE_W, h: SLIDE_H }
 
 /** free: ⌘ / Ctrl を押している（吸い付けない） */
 type Keys = { shift: boolean; free: boolean }
-export type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
+export const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
+export type ResizeHandle = (typeof HANDLES)[number]
 
 /** 移動：Shift なら縦か横に固定、⌘ を押していなければほかのオブジェクトに吸い付ける */
 export const moveFrame = (box0: Rect, others: Rect[], dx: number, dy: number, keys: Keys, scale: number) => {

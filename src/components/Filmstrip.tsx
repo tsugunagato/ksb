@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { SLIDE_W } from '../model/types'
-import { useEditor } from '../store/store'
+import { clampZoom, useEditor } from '../store/store'
 import { deleteSlide, duplicateSlide, goToSlide, moveSlide } from '../store/actions'
 import { SlideView } from './SlideView'
 import { Icon } from './Icon'
-
-/** 関数を毎回作り直すと、描き直すたびにフォーカスが戻ってしまう */
-const focusOnMount = (el: HTMLElement | null) => el?.focus()
+import { focusOnMount } from '../lib/focus'
 
 const THUMB_W = 116
 
@@ -74,10 +72,6 @@ export function Filmstrip() {
     </div>
   )
 }
-
-const ZOOM_MIN = 0.1
-const ZOOM_MAX = 4
-const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
 
 /** 「120」「120%」「１２０％」などを倍率に。読めなければ null */
 const parsePercent = (text: string) => {

@@ -4,9 +4,7 @@ import { useEditor } from '../store/store'
 import { exportPptx } from '../store/fileActions'
 import { closeModal } from '../store/actions'
 import { Icon } from './Icon'
-
-/** 関数を毎回作り直すと、描き直すたびにフォーカスが戻ってしまう */
-const focusOnMount = (el: HTMLElement | null) => el?.focus()
+import { focusOnMount } from '../lib/focus'
 
 const KEY = 'ksb:pptx-fonts'
 
