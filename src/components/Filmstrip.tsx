@@ -21,14 +21,26 @@ export function Filmstrip() {
   }, [currentId])
 
   const endDrag = () => {
-    if (dragFrom !== null && dropAt !== null) moveSlide(dragFrom, dropAt > dragFrom ? dropAt - 1 : dropAt)
     setDragFrom(null)
     setDropAt(null)
+  }
+  // 並べ替えるのは一覧の上で離したときだけ。外で離すか Esc で取り消すと dragend だけが来る
+  const drop = () => {
+    if (dragFrom !== null && dropAt !== null) moveSlide(dragFrom, dropAt > dragFrom ? dropAt - 1 : dropAt)
+    endDrag()
   }
 
   return (
     <div className="float film" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="film-list" ref={listRef}>
+      <div
+        className="film-list"
+        ref={listRef}
+        onDragOver={(e) => dragFrom !== null && e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault()
+          drop()
+        }}
+      >
         {slides.map((slide, i) => (
           <div
             key={slide.id}
@@ -41,13 +53,8 @@ export function Filmstrip() {
             }}
             onDragOver={(e) => {
               if (dragFrom === null) return
-              e.preventDefault()
               const r = e.currentTarget.getBoundingClientRect()
               setDropAt(e.clientX < r.left + r.width / 2 ? i : i + 1)
-            }}
-            onDrop={(e) => {
-              e.preventDefault()
-              endDrag()
             }}
             onDragEnd={endDrag}
           >

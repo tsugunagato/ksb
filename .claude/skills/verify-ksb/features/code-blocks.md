@@ -19,6 +19,7 @@ A code block is monospace text with highlight.js syntax colors, a language picke
 - **Type and commit.** `drive code-block` clicks `コード`, types `\nconst verified = true`, and clicks slide (60,60). Proof: the stored `code` ends with that line.
 - **Highlight.** Proof: `.canvas .obj-code .hljs-keyword` exists, and `offsetHeight` matches the stored `h`.
 - **Language.** Click the block, then `selectOption('python')` on `.ctx select`. Proof: `language === 'python'`.
+- **Language download fails.** `drive code-language-retry` aborts the python module with `page.route`, picks python, then lifts the route and picks javascript and python again. Proof: no `.hljs-keyword` while offline and no page error; keywords colored after. Its `allowErrors` lets only Chrome's `Failed to load resource: net::ERR_FAILED` line through.
 
 ## Gotchas
 

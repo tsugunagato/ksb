@@ -35,7 +35,7 @@ const EMBEDS: Record<string, string[]> = { xml: ['css', 'javascript'] }
 let hljs: HLJSApi | undefined
 const loading = new Map<string, Promise<void>>()
 
-/** 言語を読み込む（1つの言語につき1回）。終わったら highlight がその言語を色分けする */
+/** 言語を読み込む（読み込めた言語は1回だけ）。終わったら highlight がその言語を色分けする */
 export const loadLanguage = (id: string): Promise<void> => {
   const load = LANGUAGES.find((l) => l.id === id)?.load
   if (!load) return Promise.resolve()
@@ -45,6 +45,8 @@ export const loadLanguage = (id: string): Promise<void> => {
       hljs = core.default
       hljs.registerLanguage(id, def.default)
     })
+    // 読み込めなかった言語は覚えておかない。コードブロックを描き直すか、言語を選び直したときに読み込み直す
+    p.catch(() => loading.delete(id))
     loading.set(id, p)
   }
   return p

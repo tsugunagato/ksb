@@ -52,7 +52,7 @@ Journeys live in `scripts/journeys.mjs`. Each is `{ about, options?, run(t) }`. 
 - `shot(label)`: screenshot into `dir`
 - `expect(cond, msg)`: records pass/FAIL and throws on FAIL
 
-A journey fails on any console error or `pageerror`. It also fails on any unexpected `alert`/`confirm` dialog, because Playwright would otherwise silently dismiss it and the journey would carry on in a cancelled state. A journey that expects a dialog replaces the listener itself, as `discard-guard` does. `options: { noFsAccess: true }` removes `showSaveFilePicker`/`showOpenFilePicker`, so saving takes the download path and opening takes an `<input type=file>` chooser.
+A journey fails on any console error or `pageerror`. It also fails on any unexpected `alert`/`confirm` dialog, because Playwright would otherwise silently dismiss it and the journey would carry on in a cancelled state. A journey that expects a dialog replaces the listener itself, as `discard-guard` does. `options: { noFsAccess: true }` removes `showSaveFilePicker`/`showOpenFilePicker`, so saving takes the download path and opening takes an `<input type=file>` chooser. `options: { allowErrors: [/regex/] }` lets console errors the journey causes on purpose (an aborted download) through; page errors still fail it.
 
 To add a journey, use these handles from the app. Prefer them to coordinates:
 

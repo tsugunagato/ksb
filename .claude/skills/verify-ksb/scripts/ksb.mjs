@@ -18,7 +18,8 @@ const PORT = Number(process.env.KSB_VERIFY_PORT ?? 5199)
 const URL_BASE = `http://127.0.0.1:${PORT}/`
 const PID_FILE = join(RUN, 'vite.pid')
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const JOURNEY_LIMIT_MS = 120_000
+const sleep = (ms) =>new Promise((r) => setTimeout(r, ms))
 const alive = (pid) => {
   try {
     process.kill(pid, 0)
@@ -97,7 +98,7 @@ async function openBrowser(headed = false) {
 }
 
 /** Fresh context = fresh IndexedDB, so the app starts from its sample document. */
-export async function newPage(browser, { noFsAccess = false } = {}) {
+export async function newPage(browser, { noFsAccess = false, allowErrors = [] } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, acceptDownloads: true })
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: URL_BASE.slice(0, -1) })
   if (noFsAccess) {
@@ -108,7 +109,7 @@ export async function newPage(browser, { noFsAccess = false } = {}) {
   }
   const page = await context.newPage()
   const errors = []
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  page.on('console', (m) => m.type() === 'error' && !allowErrors.some((re) => re.test(m.text())) && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(String(e)))
   // Playwright silently dismisses dialogs; a journey that hits one should fail loudly instead.
   page.on('dialog', (d) => {
@@ -177,7 +178,10 @@ async function drive(name, headed) {
       let ok = true
       let error = ''
       try {
-        await journey.run(t)
+        // a journey that waits on something that never happens fails instead of stalling the run
+        let timer
+        const limit = new Promise((_, fail) => (timer = setTimeout(() => fail(new Error(`timed out after ${JOURNEY_LIMIT_MS / 1000}s`)), JOURNEY_LIMIT_MS)))
+        await Promise.race([journey.run(t), limit]).finally(() => clearTimeout(timer))
         if (errors.length) throw new Error(`console errors: ${errors.join(' | ')}`)
       } catch (e) {
         ok = false

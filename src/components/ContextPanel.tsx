@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Draft } from 'immer'
 import type {
   ChartKind, ChartObject, CodeObject, ImageObject, LineEnd, LineObject, SlideObject, TableObject, TextAlign, TextStyle, VAlign,
@@ -41,27 +41,28 @@ function NumberField({ label, value, onCommit, disabled, step = 1 }: { label: st
   // step の桁に丸める（0.1 なら小数1桁）
   const digits = step < 1 ? String(step).split('.')[1].length : 0
   const snap = (v: number) => Number((Math.round(v / step) * step).toFixed(digits))
-  const [text, setText] = useState(String(snap(value)))
-  useEffect(() => setText(String(snap(value))), [value])
+  // 打ちかけの文字。確定したら捨てて、保存された値（丸めや下限を通った値）を見せる
+  const [draft, setDraft] = useState<string | null>(null)
   const commit = (v: string) => {
     const n = Number(v)
     if (Number.isFinite(n) && snap(n) !== snap(value)) onCommit(snap(n))
-    else setText(String(snap(value)))
+    setDraft(null)
   }
   return (
     <label className={`num${disabled ? ' is-disabled' : ''}`}>
       <span>{label}</span>
       <input
-        value={text}
+        value={draft ?? String(snap(value))}
         inputMode={step < 1 ? 'decimal' : 'numeric'}
         disabled={disabled}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => setDraft(e.target.value)}
         onBlur={(e) => commit(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur()
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault()
             const delta = (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1) * step
+            setDraft(null)
             onCommit(snap(value + delta))
           }
         }}

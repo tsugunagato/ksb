@@ -147,13 +147,15 @@ const addTable = (slide: Slide, o: TableObject, face: Face) => {
   // 行の高さは文字の行数から見積もり、合計が表の高さになるように伸縮する（折り返しの分も配る）
   const natural = o.rows.map((row) => Math.max(...row.map((t) => t.split('\n').length)) * s.fontSize * s.lineHeight + padY * 2 + border)
   const k = o.h / natural.reduce((a, b) => a + b, 0)
+  // 透明の見出しは塗らない（スライドの背景が見える）
+  const headFill = hex(o.headerFill)
   const rows: PptxGenJS.TableRow[] = o.rows.map((row, r) => {
     const head = r === 0 && o.header
     return row.map((text) => ({
       text,
       options: {
         bold: head || s.fontWeight >= 600,
-        fill: head ? { color: hex(o.headerFill) ?? 'FFFFFF' } : undefined,
+        fill: head && headFill ? { color: headFill } : undefined,
         border: [noBorder, noBorder, head ? noBorder : { type: 'solid', pt: pt(border), color: hex(o.lineColor) }, noBorder],
       },
     }))

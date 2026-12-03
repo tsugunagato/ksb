@@ -14,7 +14,7 @@
 //
 // It unzips the .pptx and asserts against the document: slide count, background colors, notes, and per object
 // the element kind (sp / line sp / table graphicFrame / chart graphicFrame / pic), position and size (EMU, ±1 px),
-// visible text, italic and strikethrough of text runs, table cells, chart series, that every chart's embedded workbook has a
+// visible text, italic and strikethrough of text runs, table cells and cell fills, chart series, that every chart's embedded workbook has a
 // well-formed table range (pptxgenjs 4.0.1 writes ref="A1:C5'", which makes Keynote drop the chart), the slide-number
 // placeholder (present, bottom-right, exactly when the document turns slide numbers on), and the typeface of every
 // text-bearing element (with --fonts=system, no typeface outside Yu Gothic / Yu Mincho / Consolas may appear anywhere).
@@ -77,6 +77,7 @@ async function sample() {
       f.createShape('ellipse', 120, 860, 300, 180, { stroke: '#6E56CF', strokeWidth: 8, text: '円' }),
       { ...f.createImage(img.id, 440, 900, 120, 120), fit: 'contain' },
       f.createImage(img.id, 580, 1010, 300, 60),
+      f.createTable(1460, 160, 2, 2, { w: 400, h: 120, headerFill: 'transparent' }),
     ]),
   )
   doc.slides[2].objects.push(
@@ -130,8 +131,11 @@ function readPptx(bytes) {
         return { ...el, kind: prst === 'line' ? 'line' : 'sp', prst, text: paras(tx), faces: faces(tx), ...style }
       }
       if (body.includes('<a:tbl>')) {
-        const rows = [...body.matchAll(/<a:tr\b[\s\S]*?<\/a:tr>/g)].map((r) => [...r[0].matchAll(/<a:tc\b[\s\S]*?<\/a:tc>/g)].map((c) => paras(c[0])))
-        return { ...el, kind: 'table', rows, faces: faces(body) }
+        const cells = [...body.matchAll(/<a:tr\b[\s\S]*?<\/a:tr>/g)].map((r) => [...r[0].matchAll(/<a:tc\b[\s\S]*?<\/a:tc>/g)].map((c) => c[0]))
+        const rows = cells.map((row) => row.map(paras))
+        // the cell's own fill (a:tcPr), not the fills of its borders or its text runs
+        const fills = cells.map((row) => row.map((c) => /<a:tcPr\b[\s\S]*?<\/a:tcPr>/.exec(c)?.[0].replace(/<a:ln[LRTB]\b[\s\S]*?<\/a:ln[LRTB]>/g, '').match(/<a:solidFill>\s*<a:srgbClr val="(\w{6})"/)?.[1] ?? null))
+        return { ...el, kind: 'table', rows, fills, faces: faces(body) }
       }
       const rid = /<c:chart[^>]*r:id="(\w+)"/.exec(body)?.[1]
       const target = new RegExp(`Id="${rid}"[^>]*Target="([^"]+)"`).exec(rels)?.[1] ?? ''
@@ -202,8 +206,11 @@ function expected(o, images) {
     }
     case 'line':
       return { kind: 'line', rect: o, flipH: o.flipX, flipV: o.flipY }
-    case 'table':
-      return { kind: 'table', rect: o, rows: o.rows, face: faceOf(o.style.fontFamily) }
+    case 'table': {
+      // the header row is filled with its color, or not at all when it is transparent; other rows are never filled
+      const head = o.header ? (hex(o.headerFill) ?? null) : null
+      return { kind: 'table', rect: o, rows: o.rows, fills: o.rows.map((row, r) => row.map(() => (r === 0 ? head : null))), face: faceOf(o.style.fontFamily) }
+    }
     case 'chart': {
       const pie = o.kind === 'pie' || o.kind === 'donut'
       const series = (pie ? o.series.slice(0, 1) : o.series).map((s) => ({
@@ -264,6 +271,7 @@ function compare(doc, images, { slides, workbookRefs }) {
       if (e.kind === 'line' && (el.flipH !== e.flipH || el.flipV !== e.flipV))
         fail(w, `flip ${el.flipH}/${el.flipV}, expected ${e.flipH}/${e.flipV}`)
       if (e.rows && JSON.stringify(el.rows) !== JSON.stringify(e.rows)) fail(w, `cells ${JSON.stringify(el.rows)}, expected ${JSON.stringify(e.rows)}`)
+      if (e.fills && JSON.stringify(el.fills) !== JSON.stringify(e.fills)) fail(w, `cell fills ${JSON.stringify(el.fills)}, expected ${JSON.stringify(e.fills)}`)
       if (e.face && JSON.stringify(el.faces) !== JSON.stringify([e.face])) fail(w, `typefaces ${JSON.stringify(el.faces)}, expected ["${e.face}"]`)
       if (e.series) {
         if (el.chartType !== e.chartType) fail(w, `chart ${el.chartType}, expected ${e.chartType}`)
