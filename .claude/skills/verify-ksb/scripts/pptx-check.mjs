@@ -59,7 +59,7 @@ const PIXEL_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGP4z
 
 async function sample() {
   const f = await import('../../../../src/model/factory.ts')
-  const doc = f.sampleDocument()
+  const doc = (await import('../../../../src/model/templates.ts')).sampleDocument()
   const table = f.createTable(120, 120, 3, 3, { w: 820 })
   table.rows = [['項目', '数', '備考'], ['A', '12', 'ひとつめ'], ['B', '7', '']]
   table.h = 230

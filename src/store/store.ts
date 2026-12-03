@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { produce, type Draft } from 'immer'
 import type { Asset, KsbDocument, Slide } from '../model/types'
-import { sampleDocument } from '../model/factory'
+import { sampleDocument } from '../model/templates'
 import { syncConnectors } from '../lib/connectors'
 
 export type Tool = 'select' | 'text' | 'rect' | 'ellipse' | 'line'

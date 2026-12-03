@@ -28,12 +28,8 @@ export interface TextStyle {
   lineHeight: number
 }
 
-interface ObjectBase {
+interface ObjectBase extends Rect {
   id: string
-  x: number
-  y: number
-  w: number
-  h: number
   /** 同じ値を持つオブジェクトは1つのグループとして扱う */
   groupId?: string
 }
