@@ -14,9 +14,11 @@
 //
 // It unzips the .pptx and asserts against the document: slide count, background colors, notes, and per object
 // the element kind (sp / line sp / table graphicFrame / chart graphicFrame / pic), position and size (EMU, ±1 px),
-// visible text, table cells, chart series, that every chart's embedded workbook has a well-formed table range
-// (pptxgenjs 4.0.1 writes ref="A1:C5'", which makes Keynote drop the chart), and the typeface of every text-bearing element (with --fonts=system,
-// no typeface outside Yu Gothic / Consolas may appear anywhere). Prints a per-slide summary and exits 1 on any mismatch.
+// visible text, italic and strikethrough of text runs, table cells, chart series, that every chart's embedded workbook has a
+// well-formed table range (pptxgenjs 4.0.1 writes ref="A1:C5'", which makes Keynote drop the chart), the slide-number
+// placeholder (present, bottom-right, exactly when the document turns slide numbers on), and the typeface of every
+// text-bearing element (with --fonts=system, no typeface outside Yu Gothic / Yu Mincho / Consolas may appear anywhere).
+// Prints a per-slide summary and exits 1 on any mismatch.
 import { registerHooks } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -43,6 +45,8 @@ registerHooks({
 
 const { default: Pptx } = await import('pptxgenjs')
 const { buildPptx, containRect, writePptx } = await import('../../../../src/lib/pptx.ts')
+const { FONTS } = await import('../../../../src/model/fonts.ts')
+const { SLIDE_NUMBER } = await import('../../../../src/model/factory.ts')
 
 const EMU_PER_PX = 6350 // 914400 EMU/in ÷ 144 px/in
 const TOL = EMU_PER_PX // ±1 px
@@ -75,6 +79,11 @@ async function sample() {
       f.createImage(img.id, 580, 1010, 300, 60),
     ]),
   )
+  doc.slides[2].objects.push(
+    f.createText(1460, 40, { w: 400, h: 60, text: '斜体と取り消し', style: f.textStyle({ italic: true, strike: true }) }),
+    f.createText(1460, 100, { w: 400, h: 60, text: 'しっぽり明朝', style: f.textStyle({ fontFamily: 'Shippori Mincho' }) }),
+  )
+  doc.slideNumbers = true
   doc.slides[2].background = '#F3F0FF'
   doc.slides[2].notes = 'すべての種類\n二行目'
   return { doc, images: { [img.id]: { data: `data:image/png;base64,${PIXEL_PNG}`, w: img.w, h: img.h } } }
@@ -115,7 +124,10 @@ function readPptx(bytes) {
       if (tag === 'sp') {
         const prst = /<a:prstGeom prst="(\w+)"/.exec(body)?.[1]
         const tx = body.slice(body.indexOf('<p:txBody>'))
-        return { ...el, kind: prst === 'line' ? 'line' : 'sp', prst, text: paras(tx), faces: faces(tx) }
+        if (body.includes('<p:ph type="sldNum"')) return { ...el, kind: 'sldNum', align: /<a:pPr algn="(\w+)"/.exec(tx)?.[1], faces: faces(tx) }
+        const runs = [...tx.matchAll(/<a:rPr\b[^>]*>/g)].map((m) => m[0])
+        const style = { italic: runs.some((r) => /\bi="1"/.test(r)), strike: runs.some((r) => /strike="sngStrike"/.test(r)) }
+        return { ...el, kind: prst === 'line' ? 'line' : 'sp', prst, text: paras(tx), faces: faces(tx), ...style }
       }
       if (body.includes('<a:tbl>')) {
         const rows = [...body.matchAll(/<a:tr\b[\s\S]*?<\/a:tr>/g)].map((r) => [...r[0].matchAll(/<a:tc\b[\s\S]*?<\/a:tc>/g)].map((c) => paras(c[0])))
@@ -155,25 +167,32 @@ const hex = (c) => {
   return (m[1].length === 3 ? [...m[1]].map((ch) => ch + ch).join('') : m[1]).toUpperCase()
 }
 // The export's font substitution, restated here so the check does not trust the converter's own table.
-const SYSTEM_FACE = { 'Zen Kaku Gothic New': 'Yu Gothic', Inter: 'Yu Gothic', 'JetBrains Mono': 'Consolas' }
+const SYSTEM_FACE = {
+  'Zen Kaku Gothic New': 'Yu Gothic', 'Noto Sans JP': 'Yu Gothic', 'BIZ UDPGothic': 'Yu Gothic',
+  'M PLUS Rounded 1c': 'Yu Gothic', 'Zen Maru Gothic': 'Yu Gothic',
+  'Noto Serif JP': 'Yu Mincho', 'Shippori Mincho': 'Yu Mincho', 'Zen Old Mincho': 'Yu Mincho',
+  'Dela Gothic One': 'Yu Gothic', 'RocknRoll One': 'Yu Gothic', 'Yusei Magic': 'Yu Gothic', DotGothic16: 'Yu Gothic',
+  Inter: 'Yu Gothic', 'JetBrains Mono': 'Consolas',
+}
+const SYSTEM_FACES = new Set(Object.values(SYSTEM_FACE))
+const unmapped = FONTS.map((f) => f.family).filter((f) => !SYSTEM_FACE[f])
+if (unmapped.length) throw new Error(`pptx-check has no system typeface for ${unmapped.join(', ')}; add it to SYSTEM_FACE`)
 const fonts = arg('fonts') ?? 'system'
 if (fonts !== 'system' && fonts !== 'ksb') throw new Error(`--fonts must be system or ksb, not ${fonts}`)
-const faceOf = (family) => {
-  const first = family.split(',')[0].trim().replace(/^["']|["']$/g, '')
-  return fonts === 'system' ? (SYSTEM_FACE[first] ?? first) : first
-}
+// documents store the family name (src/model/fonts.ts)
+const faceOf = (family) => (fonts === 'system' ? SYSTEM_FACE[family] : family)
 const inset = (o, d) => ({ x: o.x + d / 2, y: o.y + d / 2, w: o.w - d, h: o.h - d })
 
 /** One expected element per object that produces one (empty text and images without data produce none). */
 function expected(o, images) {
   switch (o.type) {
     case 'text':
-      return o.text ? { kind: 'sp', rect: o, text: o.text, face: faceOf(o.style.fontFamily) } : null
+      return o.text ? { kind: 'sp', rect: o, text: o.text, face: faceOf(o.style.fontFamily), italic: o.style.italic, strike: o.style.strike } : null
     case 'rect':
     case 'ellipse': {
       const sw = o.stroke && o.strokeWidth && hex(o.stroke) ? o.strokeWidth : 0
       const prst = o.type === 'ellipse' ? 'ellipse' : Math.min(o.radius, o.w / 2, o.h / 2) - sw / 2 > 0 ? 'roundRect' : 'rect'
-      return { kind: 'sp', prst, rect: inset(o, sw), text: o.text, face: o.text ? faceOf(o.style.fontFamily) : undefined }
+      return { kind: 'sp', prst, rect: inset(o, sw), text: o.text, face: o.text ? faceOf(o.style.fontFamily) : undefined, ...(o.text ? { italic: o.style.italic, strike: o.style.strike } : {}) }
     }
     case 'code': {
       const lines = o.code.split('\n')
@@ -219,9 +238,19 @@ function compare(doc, images, { slides, workbookRefs }) {
     if (got.background !== bg) fail(at, `background ${got.background}, expected ${bg}`)
     if (s.notes && !got.notes.includes(s.notes)) fail(at, `notes ${JSON.stringify(got.notes)} lack ${JSON.stringify(s.notes)}`)
     const pairs = s.objects.map((o) => [o, expected(o, images)]).filter(([, e]) => e)
-    if (got.elements.length !== pairs.length) fail(at, `${got.elements.length} elements, expected ${pairs.length}`)
+    const numbers = got.elements.filter((el) => el.kind === 'sldNum')
+    const elements = got.elements.filter((el) => el.kind !== 'sldNum')
+    if (numbers.length !== (doc.slideNumbers ? 1 : 0)) fail(at, `${numbers.length} slide-number placeholders, expected ${doc.slideNumbers ? 1 : 0}`)
+    for (const n of numbers) {
+      for (const [k, v] of [['x', SLIDE_NUMBER.x], ['y', SLIDE_NUMBER.y], ['w', SLIDE_NUMBER.w], ['h', SLIDE_NUMBER.h]]) {
+        if (Math.abs(n[k] - v * EMU_PER_PX) > TOL) fail(`${at} slide number`, `${k} ${(n[k] / EMU_PER_PX).toFixed(1)}px, expected ${v}px`)
+      }
+      if (n.align !== 'r') fail(`${at} slide number`, `align ${n.align}, expected r`)
+      if (JSON.stringify(n.faces) !== JSON.stringify([faceOf(SLIDE_NUMBER.fontFamily)])) fail(`${at} slide number`, `typefaces ${JSON.stringify(n.faces)}`)
+    }
+    if (elements.length !== pairs.length) fail(at, `${elements.length} elements, expected ${pairs.length}`)
     pairs.forEach(([o, e], i) => {
-      const el = got.elements[i]
+      const el = elements[i]
       const w = `${at} #${i + 1} ${o.type} ${o.id}`
       if (!el) return fail(w, 'missing')
       if (el.kind !== e.kind) return fail(w, `element ${el.kind}, expected ${e.kind}`)
@@ -231,6 +260,7 @@ function compare(doc, images, { slides, workbookRefs }) {
       }
       if (e.prst && el.prst !== e.prst) fail(w, `geometry ${el.prst}, expected ${e.prst}`)
       if ('text' in e && el.text !== e.text) fail(w, `text ${JSON.stringify(el.text)}, expected ${JSON.stringify(e.text)}`)
+      for (const k of ['italic', 'strike']) if (k in e && el[k] !== e[k]) fail(w, `${k} ${el[k]}, expected ${e[k]}`)
       if (e.kind === 'line' && (el.flipH !== e.flipH || el.flipV !== e.flipV))
         fail(w, `flip ${el.flipH}/${el.flipV}, expected ${e.flipH}/${e.flipV}`)
       if (e.rows && JSON.stringify(el.rows) !== JSON.stringify(e.rows)) fail(w, `cells ${JSON.stringify(el.rows)}, expected ${JSON.stringify(e.rows)}`)
@@ -241,7 +271,7 @@ function compare(doc, images, { slides, workbookRefs }) {
       }
     })
     if (fonts === 'system') {
-      const stray = got.allFaces.filter((f) => f !== 'Yu Gothic' && f !== 'Consolas')
+      const stray = got.allFaces.filter((f) => !SYSTEM_FACES.has(f))
       if (stray.length) fail(at, `typefaces ${JSON.stringify(stray)} left in a system-font export`)
     }
     const kinds = {}
@@ -258,11 +288,11 @@ const { doc, images } = process.argv.includes('--sample')
   ? await sample()
   : { doc: readJson(arg('doc')), images: arg('images') ? readJson(arg('images')) : {} }
 const build = async (d) => writePptx(buildPptx(Pptx, d, images, fonts))
-/** Quick Look only knows macOS font names: render Office's Yu Gothic / Consolas with the Mac's YuGothic / Menlo. */
+/** Quick Look only knows macOS font names: render Office's Yu Gothic / Yu Mincho / Consolas with the Mac's YuGothic / YuMincho / Menlo. */
 const forQuickLook = (bytes) => {
   const zip = unzipSync(bytes)
   for (const [p, data] of Object.entries(zip)) {
-    if (p.endsWith('.xml')) zip[p] = strToU8(strFromU8(data).replace(/typeface="Yu Gothic"/g, 'typeface="YuGothic"').replace(/typeface="Consolas"/g, 'typeface="Menlo"'))
+    if (p.endsWith('.xml')) zip[p] = strToU8(strFromU8(data).replace(/typeface="Yu Gothic"/g, 'typeface="YuGothic"').replace(/typeface="Yu Mincho"/g, 'typeface="YuMincho"').replace(/typeface="Consolas"/g, 'typeface="Menlo"'))
   }
   return zipSync(zip)
 }

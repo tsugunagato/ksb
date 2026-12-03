@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { unzipSync, strFromU8 } from 'fflate'
+import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate'
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'
 
@@ -25,6 +25,15 @@ const toScreen = async (page, x, y) => {
     return { x: r.left, y: r.top, s: r.width / 1920 }
   })
   return [f.x + x * f.s, f.y + y * f.s]
+}
+
+// ファイル選択の横取りは、Playwright がブラウザに頼んでから効く。頼み終わる前にアプリが選択画面を開くと
+// イベントが来ないので、往復を1回はさんで横取りが効いてから操作する
+const fileChooser = async (page, action) => {
+  const chooser = page.waitForEvent('filechooser')
+  await page.evaluate(() => 0)
+  await action()
+  return chooser
 }
 
 const drag = async (page, from, to, { steps = 12, hold = [] } = {}) => {
@@ -68,6 +77,32 @@ const imageInfos = (page) =>
 const PPTX_CHECK = fileURLToPath(new URL('./pptx-check.mjs', import.meta.url))
 
 const goSlide = (page, n) => page.locator('.film .thumb').nth(n - 1).click()
+/** Click an object on the canvas to select it (slide coordinates). */
+const clickAt = async (page, x, y) => page.mouse.click(...(await toScreen(page, x, y)))
+/** Computed text style of the rendered object. */
+const renderedStyle = (page, id) =>
+  page.locator(`.canvas [data-obj="${id}"]`).evaluate((el) => {
+    const c = getComputedStyle(el)
+    return { fontStyle: c.fontStyle, decoration: c.textDecorationLine, lineHeight: c.lineHeight, fontFamily: c.fontFamily, h: el.offsetHeight }
+  })
+const SHIPPORI_TEXT = 'シンプルなスライド。'
+/** A pre-change .ksb: no slideNumbers, no italic/strike, font families stored as CSS stacks. */
+const legacyKsb = () => {
+  const style = (fontFamily, extra = {}) => ({ fontFamily, fontSize: 40, fontWeight: 500, color: '#1D1B26', align: 'left', vAlign: 'top', lineHeight: 1.5, ...extra })
+  const doc = {
+    version: 1, title: '古い文書', width: 1920, height: 1080,
+    slides: [{
+      id: 'old00001', background: '#FFFFFF', notes: '',
+      objects: [
+        { id: 'oldtext1', type: 'text', x: 132, y: 200, w: 1200, h: 60, text: '本文（Zen Kaku の並び）', style: style('"Zen Kaku Gothic New", "Inter", sans-serif') },
+        { id: 'oldtext2', type: 'text', x: 132, y: 400, w: 1200, h: 60, text: 'KSB 2024', style: style('"Inter", sans-serif', { fontWeight: 700 }) },
+        { id: 'oldchart', type: 'chart', kind: 'bar', x: 132, y: 520, w: 800, h: 400, labels: ['A', 'B'], series: [{ name: 'x', color: '#6E56CF', values: [1, 2] }], legend: true, values: false, style: style('"Inter", "Zen Kaku Gothic New", sans-serif') },
+      ],
+    }],
+  }
+  const manifest = { format: 'ksb', version: 1, assets: [] }
+  return { doc, bytes: zipSync({ 'manifest.json': strToU8(JSON.stringify(manifest)), 'document.json': strToU8(JSON.stringify(doc)) }) }
+}
 const cards = (st) => objectsOf(st).filter((o) => o.type === 'rect' && o.w === 520)
 const ends = (l) => ({
   x1: l.flipX ? l.x + l.w : l.x,
@@ -134,7 +169,7 @@ export const JOURNEYS = {
   table: {
     about: 'insert a table, type cells with Tab, Tab past the end adds a row, drag a column border',
     async run({ page, expect, shot }) {
-      await page.getByTitle('表', { exact: true }).click()
+      await page.getByRole('button', { name: '表を挿入', exact: true }).click()
       await page.locator('.canvas td[data-cell="1,0"]').dblclick()
       await page.keyboard.type('A1')
       await page.keyboard.press('Tab')
@@ -158,7 +193,7 @@ export const JOURNEYS = {
   chart: {
     about: 'insert a chart, double-click opens its data editor, edit and paste data, switch bar/line/pie/donut',
     async run({ page, expect, shot }) {
-      await page.getByTitle('グラフ', { exact: true }).click()
+      await page.getByRole('button', { name: 'グラフを挿入', exact: true }).click()
       const inserted = objectsOf(await state(page)).find((o) => o.type === 'chart')
       await page.mouse.dblclick(...(await toScreen(page, inserted.x + inserted.w / 2, inserted.y + inserted.h / 2)))
       expect(await page.getByRole('button', { name: '完了' }).isVisible(), 'double-clicking the chart opens its data editor')
@@ -212,7 +247,7 @@ export const JOURNEYS = {
   'code-block': {
     about: 'insert a code block, type into it, click away commits, keywords highlighted, change language',
     async run({ page, expect, shot }) {
-      await page.getByTitle('コード', { exact: true }).click()
+      await page.getByRole('button', { name: 'コードブロックを挿入', exact: true }).click()
       await page.keyboard.type('\nconst verified = true')
       await page.mouse.click(...(await toScreen(page, 60, 60)))
       let code = objectsOf(await state(page)).find((o) => o.type === 'code')
@@ -232,22 +267,22 @@ export const JOURNEYS = {
     about: 'save as .ksb (download path), start a new document, reopen the file: identical document',
     options: { noFsAccess: true },
     async run({ page, expect, shot, dir }) {
-      await page.getByTitle('表', { exact: true }).click()
+      await page.getByRole('button', { name: '表を挿入', exact: true }).click()
       await page.keyboard.press('Escape')
       const before = (await state(page)).doc
-      await page.getByTitle('ファイル', { exact: true }).click()
+      await page.getByRole('button', { name: 'ファイル', exact: true }).click()
       const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.menu-item', { hasText: '名前を付けて保存' }).click()])
       const file = join(dir, 'saved.ksb')
       await download.saveAs(file)
       const zip = unzipSync(new Uint8Array(readFileSync(file)))
       const manifest = JSON.parse(strFromU8(zip['manifest.json']))
       expect(manifest.format === 'ksb' && !!zip['document.json'], `zip has manifest (${manifest.format} v${manifest.version}) and document.json`)
-      await page.getByTitle('ファイル', { exact: true }).click()
+      await page.getByRole('button', { name: 'ファイル', exact: true }).click()
       await page.locator('.menu-item', { hasText: '新規作成' }).click()
       const blank = (await state(page)).doc
       expect(blank.slides.length === 1 && blank.slides[0].objects.length === 0, 'new document is blank')
-      await page.getByTitle('ファイル', { exact: true }).click()
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('.menu-item', { hasText: '開く' }).click()])
+      await page.getByRole('button', { name: 'ファイル', exact: true }).click()
+      const chooser = await fileChooser(page, () => page.locator('.menu-item', { hasText: '開く' }).click())
       await chooser.setFiles(file)
       await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 2)
       const after = (await state(page)).doc
@@ -259,10 +294,10 @@ export const JOURNEYS = {
   'discard-guard': {
     about: 'an untouched document is replaced without asking; an edited one asks first, and Cancel keeps it',
     async run({ page, expect }) {
-      await page.getByTitle('ファイル', { exact: true }).click()
+      await page.getByRole('button', { name: 'ファイル', exact: true }).click()
       await page.locator('.menu-item', { hasText: '新規作成' }).click()
       expect((await state(page)).doc.slides[0].objects.length === 0, 'untouched sample is replaced by a blank document with no prompt')
-      await page.getByTitle('表', { exact: true }).click()
+      await page.getByRole('button', { name: '表を挿入', exact: true }).click()
       await page.keyboard.press('Escape')
       const edited = (await state(page)).doc
       // The harness fails any journey that meets a dialog; this one expects exactly one.
@@ -272,7 +307,7 @@ export const JOURNEYS = {
         prompts.push(d.message())
         d.dismiss()
       })
-      await page.getByTitle('ファイル', { exact: true }).click()
+      await page.getByRole('button', { name: 'ファイル', exact: true }).click()
       await page.locator('.menu-item', { hasText: '新規作成' }).click()
       expect(prompts.length === 1 && prompts[0].includes('保存していない変更'), `edited document asks before discarding (${JSON.stringify(prompts)})`)
       expect(JSON.stringify((await state(page)).doc) === JSON.stringify(edited), 'Cancel keeps the edited document')
@@ -286,7 +321,7 @@ export const JOURNEYS = {
       const file = join(dir, 'pixel.png')
       writeFileSync(file, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGP4z8AAQQxwFgBB0gX7h/C5SAAAAABJRU5ErkJggg==', 'base64'))
       await page.mouse.click(...(await toScreen(page, 60, 60)))
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('i')])
+      const chooser = await fileChooser(page, () => page.keyboard.press('i'))
       await chooser.setFiles(file)
       await page.waitForFunction(() => document.querySelector('.canvas img') !== null)
       const img = objectsOf(await state(page)).find((o) => o.type === 'image')
@@ -299,6 +334,183 @@ export const JOURNEYS = {
     },
   },
 
+  'text-style': {
+    about: 'select the title, set font しっぽり明朝 from the picker, italic, strikethrough and 行間 2.0: stored, rendered (also while editing), font file loaded',
+    async run({ page, expect, shot }) {
+      const title = objectsOf(await state(page)).find((o) => o.text?.startsWith(SHIPPORI_TEXT))
+      await clickAt(page, title.x + 200, title.y + 60)
+      expect((await state(page)).selection.includes(title.id), 'title selected')
+      const select = page.locator('.ctx .font-select select')
+      expect((await select.inputValue()) === 'Zen Kaku Gothic New', `picker shows the stored font (${await select.inputValue()})`)
+      // open the list once so the screenshot shows each name in its own face
+      await select.click()
+      await page.waitForTimeout(800)
+      await shot('font-list')
+      await page.keyboard.press('Escape')
+      expect((await state(page)).selection.includes(title.id), 'Esc closes the font list and keeps the selection')
+      await select.selectOption('Shippori Mincho')
+      await page.getByRole('button', { name: '斜体' }).click()
+      await page.getByRole('button', { name: '取り消し線' }).click()
+      await place(page, { 行間: '2' })
+      const o = objectsOf(await state(page)).find((x) => x.id === title.id)
+      expect(o.style.fontFamily === 'Shippori Mincho', `font stored as the family name (${o.style.fontFamily})`)
+      expect(o.style.italic === true && o.style.strike === true, `italic ${o.style.italic}, strike ${o.style.strike}`)
+      expect(o.style.lineHeight === 2, `line height stored as 2 (${o.style.lineHeight})`)
+      expect(await page.getByRole('button', { name: '斜体' }).getAttribute('aria-pressed') === 'true', 'italic button shows pressed')
+      await page.evaluate(() => document.fonts.ready)
+      const r = await renderedStyle(page, title.id)
+      expect(r.fontStyle === 'italic' && r.decoration === 'line-through', `rendered ${r.fontStyle} / ${r.decoration}`)
+      expect(r.lineHeight === `${o.style.fontSize * 2}px`, `rendered line height ${r.lineHeight}`)
+      expect(r.fontFamily.startsWith('"Shippori Mincho"'), `rendered font ${r.fontFamily}`)
+      expect(Math.abs(r.h - o.h) <= 1 && o.h > title.h, `auto height grew ${title.h} → ${o.h} (rendered ${r.h})`)
+      const loaded = await page.evaluate((t) => document.fonts.check('900 120px "Shippori Mincho"', t), SHIPPORI_TEXT)
+      expect(loaded, 'Shippori Mincho is loaded for the title text')
+      const links = await page.evaluate(() => [...document.querySelectorAll('link[rel=stylesheet]')].map((l) => l.href).filter((h) => h.includes('family=Shippori+Mincho:wght')))
+      expect(links.length === 1, `one stylesheet link added for the new font (${links.length})`)
+      await page.keyboard.press('Escape')
+      await shot('styled')
+      await page.mouse.dblclick(...(await toScreen(page, o.x + 200, o.y + 60)))
+      const editing = await page.locator('.canvas .editable').evaluate((el) => {
+        const c = getComputedStyle(el)
+        return { fontStyle: c.fontStyle, decoration: getComputedStyle(el.parentElement).textDecorationLine, family: c.fontFamily }
+      })
+      expect(editing.fontStyle === 'italic' && editing.decoration === 'line-through' && editing.family.startsWith('"Shippori Mincho"'), `while editing: ${JSON.stringify(editing)}`)
+      await shot('editing')
+      await page.keyboard.press('Escape')
+      await page.keyboard.press(`${MOD}+z`)
+      expect(objectsOf(await state(page)).find((x) => x.id === title.id).style.lineHeight === 1.2, 'undo restores the previous line height')
+    },
+  },
+
+  'old-document': {
+    about: 'open a pre-change .ksb (CSS font stacks, no italic/strike/slideNumbers) and restore an old autosave: both load with the fields filled in and the picker shows the font',
+    options: { noFsAccess: true },
+    async run({ page, expect, shot, dir }) {
+      const { doc: legacy, bytes } = legacyKsb()
+      const file = join(dir, 'legacy.ksb')
+      writeFileSync(file, bytes)
+      const check = (doc, where) => {
+        const styles = doc.slides[0].objects.map((o) => o.style)
+        expect(doc.slideNumbers === false, `${where}: slideNumbers loads as false`)
+        expect(styles.every((s) => s.italic === false && s.strike === false), `${where}: italic and strike load as false`)
+        expect(JSON.stringify(styles.map((s) => s.fontFamily)) === JSON.stringify(['Zen Kaku Gothic New', 'Inter', 'Inter']), `${where}: font stacks become family names ${JSON.stringify(styles.map((s) => s.fontFamily))}`)
+      }
+      await page.getByRole('button', { name: 'ファイル', exact: true }).click()
+      const chooser = await fileChooser(page, () => page.locator('.menu-item', { hasText: '開く' }).click())
+      await chooser.setFiles(file)
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 1)
+      check((await state(page)).doc, 'opened .ksb')
+      await clickAt(page, 300, 425)
+      expect((await page.locator('.ctx .font-select select').inputValue()) === 'Inter', 'picker shows Inter for the old "Inter", sans-serif text')
+      expect(await page.locator('.ctx').getByRole('button', { name: '斜体' }).getAttribute('aria-pressed') === 'false', 'italic shows off')
+      await shot('opened')
+
+      // an autosave written by the previous version: put it in IndexedDB as-is and reload
+      await page.waitForTimeout(800)
+      await page.evaluate((doc) => new Promise((resolve, reject) => {
+        const req = indexedDB.open('keyval-store')
+        req.onsuccess = () => {
+          const tx = req.result.transaction('keyval', 'readwrite')
+          tx.objectStore('keyval').put({ doc, assets: [], fileName: 'old.ksb', handle: null, savedToFile: true }, 'ksb:autosave')
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+        }
+        req.onerror = () => reject(req.error)
+      }), { ...legacy, title: '古い自動保存' })
+      await page.reload()
+      await page.waitForFunction(() => document.querySelector('.file-meta')?.textContent?.includes('古い自動保存'))
+      const st = await state(page)
+      check(st.doc, 'restored autosave')
+      expect(!(await page.locator('.file-meta').textContent()).includes('未保存'), 'the restored document still counts as saved')
+      await shot('restored')
+    },
+  },
+
+  'slide-numbers': {
+    about: 'turn on スライド番号 with nothing selected: numbers on the canvas, every thumbnail, the slideshow and the print (PDF) pages; off again removes them',
+    async run({ page, expect, shot }) {
+      await page.keyboard.press('Escape')
+      const toggle = page.locator('.ctx').getByRole('switch', { name: 'スライド番号' })
+      expect(await toggle.getAttribute('aria-checked') === 'false', 'off by default')
+      await toggle.click()
+      expect((await state(page)).doc.slideNumbers === true, 'stored on the document')
+      expect((await page.locator('.canvas .slide-number').textContent()) === '1', 'canvas shows 1')
+      expect(JSON.stringify(await page.locator('.film .thumb .slide-number').allTextContents()) === '["1","2"]', 'thumbnails show 1 and 2')
+      const box = await page.locator('.canvas .slide-number').boundingBox()
+      const canvas = await page.locator('.canvas').boundingBox()
+      expect(box.x + box.width > canvas.x + canvas.width * 0.9 && box.y > canvas.y + canvas.height * 0.9, 'sits at the bottom right')
+      await shot('canvas')
+      await goSlide(page, 2)
+      expect((await page.locator('.canvas .slide-number').textContent()) === '2', 'slide 2 shows 2')
+
+      await page.locator('.play').click()
+      await page.locator('.show').waitFor()
+      expect((await page.locator('.show .slide-number').textContent()) === '2', 'slideshow shows 2')
+      await page.keyboard.press('ArrowLeft')
+      await page.waitForFunction(() => document.querySelector('.show .slide-number')?.textContent === '1')
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+      await shot('slideshow')
+      await page.keyboard.press('Escape')
+      await page.locator('.show').waitFor({ state: 'detached' })
+
+      // headless Chrome has no print dialog: stand in for it and read the pages the PDF would get
+      await page.evaluate(() => {
+        window.print = () => {
+          window.__printed = [...document.querySelectorAll('.print-page .slide-number')].map((e) => e.textContent)
+          window.dispatchEvent(new Event('afterprint'))
+        }
+      })
+      await page.keyboard.press(`${MOD}+p`)
+      await page.waitForFunction(() => window.__printed)
+      expect(JSON.stringify(await page.evaluate(() => window.__printed)) === '["1","2"]', 'print pages carry 1 and 2')
+
+      await page.keyboard.press('Escape')
+      await page.locator('.ctx').getByRole('switch', { name: 'スライド番号' }).click()
+      expect((await page.locator('.slide-number').count()) === 0, 'turning it off removes every number')
+    },
+  },
+
+  templates: {
+    about: 'the テンプレート picker inserts お品書き, インパクト, 自己紹介 and シネスコ with their layouts',
+    async run({ page, expect, shot }) {
+      const add = async (name) => {
+        await page.getByTitle('スライドを追加').click()
+        const dialog = page.getByRole('dialog', { name: 'テンプレート' })
+        await dialog.waitFor()
+        expect((await dialog.locator('h4').textContent()) === 'テンプレート', 'picker heading reads テンプレート')
+        if (name === 'お品書き') {
+          await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+          await shot('picker')
+        }
+        await dialog.locator('.layout-item', { hasText: name }).click()
+        await page.keyboard.press('Escape')
+        await page.mouse.move(0, 0)
+        return objectsOf(await state(page))
+      }
+      let objs = await add('お品書き')
+      const texts = objs.map((o) => o.text)
+      expect(texts.includes('お品書き') && ['01', '02', '03', '04'].every((n) => texts.includes(n)), `title and items 01–04 (${texts})`)
+      await shot('toc')
+      objs = await add('インパクト')
+      const big = objs.find((o) => o.type === 'text')
+      expect(objs.length === 1 && big.text === '夢は\nでっかく' && big.style.fontSize === 300 && big.style.align === 'center', `one centered 300px text ${JSON.stringify(big?.text)}`)
+      const mid = big.y + big.h / 2
+      expect(Math.abs(mid - 540) < 40, `vertically centered (middle at ${mid})`)
+      await shot('impact')
+      objs = await add('自己紹介')
+      const labels = objs.map((o) => o.text)
+      expect(['所属', '肩書き', '好きな技術', 'GitHub', 'Twitter'].every((l) => labels.includes(l)), `profile fields ${labels}`)
+      expect(objs.every((o) => o.x >= 960), 'everything sits on the right half (left half free for a photo)')
+      await shot('profile')
+      objs = await add('シネスコ')
+      const bands = objs.filter((o) => o.type === 'rect').map(({ x, y, w, h, fill }) => ({ x, y, w, h, fill }))
+      expect(bands.length === 2 && bands[0].y === 0 && bands[0].h === 162 && bands[1].y === 972 && bands[1].h === 108 && bands.every((b) => b.x === 0 && b.w === 1920), `bands ${JSON.stringify(bands)}`)
+      expect(bands.every((b) => b.fill !== '#000000' && b.fill === bands[0].fill), `soft solid color ${bands[0].fill}`)
+      await shot('cinema')
+      expect((await state(page)).doc.slides.length === 6, 'four slides added after the sample')
+    },
+  },
+
   'pptx-export': {
     about: 'add a slide with table, bar and pie charts, code, arrow and image; export to PowerPoint with the default system fonts and again with ksb fonts; each download matches the document and its font choice, and the dialog remembers the last choice',
     async run({ page, expect, shot, dir, log }) {
@@ -307,7 +519,7 @@ export const JOURNEYS = {
       await page.locator('.layout-item', { hasText: '白紙' }).click()
       expect((await state(page)).doc.slides.length === 3, 'blank slide added as slide 3')
 
-      await page.getByTitle('表', { exact: true }).click()
+      await page.getByRole('button', { name: '表を挿入', exact: true }).click()
       await place(page, { X: 120, Y: 120, W: 820 })
       await page.locator('.canvas td[data-cell="1,0"]').dblclick()
       await page.keyboard.type('項目A')
@@ -315,16 +527,16 @@ export const JOURNEYS = {
       await page.keyboard.type('12')
       await page.keyboard.press('Escape')
 
-      await page.getByTitle('グラフ', { exact: true }).click()
+      await page.getByRole('button', { name: 'グラフを挿入', exact: true }).click()
       await place(page, { X: 1000, Y: 80, W: 820, H: 440 })
       await page.locator('.ctx').getByRole('switch', { name: '数値を表示' }).click()
 
-      await page.getByTitle('グラフ', { exact: true }).click()
+      await page.getByRole('button', { name: 'グラフを挿入', exact: true }).click()
       await page.locator('.ctx').getByRole('button', { name: '円', exact: true }).click()
       await place(page, { X: 1000, Y: 560, W: 420, H: 420 })
       await page.locator('.ctx').getByRole('switch', { name: '割合を表示' }).click()
 
-      await page.getByTitle('コード', { exact: true }).click()
+      await page.getByRole('button', { name: 'コードブロックを挿入', exact: true }).click()
       await page.keyboard.type('\n// 書き出し')
       await page.mouse.click(...(await toScreen(page, 60, 1040)))
       const code = objectsOf(await state(page)).find((o) => o.type === 'code')
@@ -336,10 +548,21 @@ export const JOURNEYS = {
       await drag(page, [560, 1000], [940, 820], { hold: [MOD] })
       await page.keyboard.press('Escape')
 
+      // a Mincho text in italic and strikethrough, and slide numbers on every slide
+      await page.keyboard.press('t')
+      await clickAt(page, 1000, 1000)
+      await page.keyboard.type('明朝の斜体')
+      await page.keyboard.press('Escape')
+      await page.locator('.ctx .font-select select').selectOption('Shippori Mincho')
+      await page.getByRole('button', { name: '斜体' }).click()
+      await page.getByRole('button', { name: '取り消し線' }).click()
+      await page.keyboard.press('Escape')
+      await page.locator('.ctx').getByRole('switch', { name: 'スライド番号' }).click()
+
       const png = join(dir, 'pixel.png')
       writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGP4z8AAQQxwFgBB0gX7h/C5SAAAAABJRU5ErkJggg==', 'base64'))
       // The I key is covered by the image journey; the toolbar button is the deterministic path here.
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle('画像（I）', { exact: true }).click()])
+      const chooser = await fileChooser(page, () => page.getByRole('button', { name: '画像を挿入', exact: true }).click())
       await chooser.setFiles(png)
       await page.waitForFunction(() => document.querySelector('.canvas img') !== null)
       await place(page, { X: 1460, Y: 640, W: 360, H: 240 })
@@ -347,7 +570,9 @@ export const JOURNEYS = {
 
       const st = await state(page)
       const kinds = objectsOf(st).map((o) => (o.type === 'chart' ? `chart:${o.kind}` : o.type)).sort()
-      expect(JSON.stringify(kinds) === JSON.stringify(['chart:bar', 'chart:pie', 'code', 'image', 'line', 'table']), `slide 3 holds ${kinds}`)
+      expect(JSON.stringify(kinds) === JSON.stringify(['chart:bar', 'chart:pie', 'code', 'image', 'line', 'table', 'text']), `slide 3 holds ${kinds}`)
+      const mincho = objectsOf(st).find((o) => o.type === 'text')
+      expect(mincho.style.fontFamily === 'Shippori Mincho' && mincho.style.italic && mincho.style.strike && st.doc.slideNumbers, `styled text ${JSON.stringify(mincho.style)} and slide numbers ${st.doc.slideNumbers}`)
       // before the first save there is no status line at all
       const fileStatus = () => page.locator('.file-meta').evaluate((el) => el.querySelector('small')?.textContent ?? '')
       const status = await fileStatus()
@@ -356,7 +581,7 @@ export const JOURNEYS = {
       const KSB = 'ksb と同じフォント'
       const dialog = page.getByRole('dialog', { name: 'PowerPointに書き出し' })
       const openDialog = async () => {
-        await page.getByTitle('ファイル', { exact: true }).click()
+        await page.getByRole('button', { name: 'ファイル', exact: true }).click()
         await page.locator('.menu-item', { hasText: 'PowerPointに書き出し' }).click()
         await dialog.waitFor()
         // let the fade-in finish so the screenshot shows the dialog as the user sees it

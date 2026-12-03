@@ -5,13 +5,15 @@ import type {
 } from '../model/types'
 import { hasStyle, isAutoHeight, isShape, isPieKind } from '../model/types'
 import { SWATCHES } from '../model/factory'
+import { FONT_KINDS, FONTS, fontCss, type FontFamily, type FontKind } from '../model/fonts'
+import { loadFontPreviews } from '../lib/webFonts'
 import { LANGUAGES } from '../lib/highlight'
 import { boundsOf } from '../lib/geometry'
 import { currentSlide, useEditor } from '../store/store'
 import {
   addTableCol, addTableRow, align, deleteSelection, deleteSlide, distribute, duplicateSelection, duplicateSlide,
-  groupSelection, moveLayer, removeTableCol, removeTableRow, ungroupSelection, updateOne, updateSelected, updateSlide,
-  type AlignKind,
+  groupSelection, moveLayer, removeTableCol, removeTableRow, setSlideNumbers, ungroupSelection, updateOne, updateSelected,
+  updateSlide, type AlignKind,
 } from '../store/actions'
 import { Icon, type IconName } from './Icon'
 
@@ -34,21 +36,24 @@ function IconButton({ icon, title, onClick, on }: { icon: IconName; title: strin
   )
 }
 
-/** Enter か フォーカスを外したときに確定。↑↓で1ずつ、Shift で10ずつ */
-function NumberField({ label, value, onCommit, disabled }: { label: string; value: number; onCommit: (v: number) => void; disabled?: boolean }) {
-  const [text, setText] = useState(String(Math.round(value)))
-  useEffect(() => setText(String(Math.round(value))), [value])
+/** Enter か フォーカスを外したときに確定。↑↓で step ずつ、Shift で10倍ずつ */
+function NumberField({ label, value, onCommit, disabled, step = 1 }: { label: string; value: number; onCommit: (v: number) => void; disabled?: boolean; step?: number }) {
+  // step の桁に丸める（0.1 なら小数1桁）
+  const digits = step < 1 ? String(step).split('.')[1].length : 0
+  const snap = (v: number) => Number((Math.round(v / step) * step).toFixed(digits))
+  const [text, setText] = useState(String(snap(value)))
+  useEffect(() => setText(String(snap(value))), [value])
   const commit = (v: string) => {
     const n = Number(v)
-    if (Number.isFinite(n) && Math.round(n) !== Math.round(value)) onCommit(Math.round(n))
-    else setText(String(Math.round(value)))
+    if (Number.isFinite(n) && snap(n) !== snap(value)) onCommit(snap(n))
+    else setText(String(snap(value)))
   }
   return (
     <label className={`num${disabled ? ' is-disabled' : ''}`}>
       <span>{label}</span>
       <input
         value={text}
-        inputMode="numeric"
+        inputMode={step < 1 ? 'decimal' : 'numeric'}
         disabled={disabled}
         onChange={(e) => setText(e.target.value)}
         onBlur={(e) => commit(e.target.value)}
@@ -56,8 +61,8 @@ function NumberField({ label, value, onCommit, disabled }: { label: string; valu
           if (e.key === 'Enter') e.currentTarget.blur()
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault()
-            const step = (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1)
-            onCommit(Math.round(value) + step)
+            const delta = (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1) * step
+            onCommit(snap(value + delta))
           }
         }}
       />
@@ -104,6 +109,35 @@ function Swatches({ value, onPick, allowTransparent = true }: { value: string; o
         <input type="color" value={value.startsWith('#') ? value : '#000000'} onChange={(e) => onPick(e.target.value)} />
       </label>
     </div>
+  )
+}
+
+const KIND_ORDER = Object.keys(FONT_KINDS) as FontKind[]
+
+/** 書体の一覧。対応するブラウザでは、名前をそれぞれの書体で見せる */
+function FontPicker({ value, onPick }: { value: FontFamily; onPick: (f: FontFamily) => void }) {
+  return (
+    <label className="select font-select">
+      <span>書体</span>
+      <select
+        value={value}
+        style={{ fontFamily: fontCss(value) }}
+        onPointerDown={loadFontPreviews}
+        onFocus={loadFontPreviews}
+        onChange={(e) => onPick(e.target.value as FontFamily)}
+      >
+        {KIND_ORDER.map((kind) => (
+          <optgroup key={kind} label={FONT_KINDS[kind].label}>
+            {FONTS.filter((f) => f.kind === kind).map((f) => (
+              <option key={f.family} value={f.family} style={{ fontFamily: fontCss(f.family) }}>
+                {f.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+      <Icon name="chevron" size={14} />
+    </label>
   )
 }
 
@@ -326,17 +360,23 @@ function ObjectPanel({ objs }: { objs: SlideObject[] }) {
 
       {textObj && (
         <Section title="文字">
-          <Swatches value={textObj.style.color} allowTransparent={false} onPick={(c) => setTextStyle((s) => { s.color = c })} />
-          <div className="text-row">
-            <div className="nums one">
-              <NumberField label="pt" value={textObj.style.fontSize} onCommit={(v) => setTextStyle((s) => { s.fontSize = Math.max(8, v) })} />
-            </div>
+          <FontPicker value={textObj.style.fontFamily} onPick={(f) => setTextStyle((s) => { s.fontFamily = f })} />
+          <div style={{ marginTop: 8 }}>
+            <Swatches value={textObj.style.color} allowTransparent={false} onPick={(c) => setTextStyle((s) => { s.color = c })} />
+          </div>
+          <div className={textObj.type === 'chart' ? 'nums one' : 'nums'} style={{ marginTop: 8 }}>
+            <NumberField label="pt" value={textObj.style.fontSize} onCommit={(v) => setTextStyle((s) => { s.fontSize = Math.max(8, v) })} />
             {textObj.type !== 'chart' && (
-              <div className="seg">
-                <IconButton icon="bold" title="太字" on={textObj.style.fontWeight >= 700} onClick={() => setTextStyle((s) => { s.fontWeight = textObj.style.fontWeight >= 700 ? 500 : 700 })} />
-              </div>
+              <NumberField label="行間" step={0.1} value={textObj.style.lineHeight} onCommit={(v) => setTextStyle((s) => { s.lineHeight = Math.min(3, Math.max(0.8, v)) })} />
             )}
           </div>
+          {textObj.type !== 'chart' && (
+            <div className="seg">
+              <IconButton icon="bold" title="太字" on={textObj.style.fontWeight >= 700} onClick={() => setTextStyle((s) => { s.fontWeight = textObj.style.fontWeight >= 700 ? 500 : 700 })} />
+              <IconButton icon="italic" title="斜体" on={textObj.style.italic} onClick={() => setTextStyle((s) => { s.italic = !textObj.style.italic })} />
+              <IconButton icon="strike" title="取り消し線" on={textObj.style.strike} onClick={() => setTextStyle((s) => { s.strike = !textObj.style.strike })} />
+            </div>
+          )}
           {textObj.type !== 'chart' && (
           <div className="seg">
             {(['left', 'center', 'right'] as TextAlign[]).map((a) => (
@@ -372,6 +412,7 @@ function ObjectPanel({ objs }: { objs: SlideObject[] }) {
 
 function SlidePanel() {
   const slide = useEditor((s) => currentSlide(s))
+  const slideNumbers = useEditor((s) => s.doc.slideNumbers)
   const index = useEditor((s) => s.doc.slides.findIndex((x) => x.id === s.slideId))
   const total = useEditor((s) => s.doc.slides.length)
   const [notes, setNotes] = useState(slide.notes)
@@ -390,6 +431,9 @@ function SlidePanel() {
       </div>
       <Section title="背景">
         <Swatches value={slide.background} allowTransparent={false} onPick={(c) => updateSlide((s) => { s.background = c })} />
+      </Section>
+      <Section title="すべてのスライド">
+        <Toggle label="スライド番号" on={slideNumbers} onChange={setSlideNumbers} />
       </Section>
       <Section title="発表者ノート">
         <textarea

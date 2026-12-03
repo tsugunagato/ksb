@@ -45,6 +45,8 @@ const PATHS = {
   'va-m': '<path d="M8 10h8M8 14h8"/><path d="M4 4h16M4 20h16" stroke-opacity=".35"/>',
   'va-b': '<path d="M4 20h16"/><path d="M8 12h8M8 16h8"/>',
   bold: '<path d="M7 5h6a3.5 3.5 0 010 7H7zM7 12h7a3.5 3.5 0 010 7H7z"/>',
+  italic: '<path d="M11 5h7M6 19h7M14.5 5l-5 14"/>',
+  strike: '<path d="M4 12h16"/><path d="M16.5 7.5C15.9 6 14.3 5 12 5 9.2 5 7.5 6.4 7.5 8.3c0 1.3.8 2.2 2.2 2.8M7.5 16.3C8.1 18 9.8 19 12.2 19c2.8 0 4.5-1.4 4.5-3.3 0-.6-.2-1.2-.5-1.7"/>',
   chevron: '<path d="M7 10l5 5 5-5"/>',
   left: '<path d="M15 6l-6 6 6 6"/>',
   right: '<path d="M9 6l6 6-6 6"/>',

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { SLIDE_H, SLIDE_W } from '../model/types'
 import { showToast, useEditor } from '../store/store'
 import { handlePresentationKey, next, prev, stopPresentation } from '../store/presentation'
+import { documentFontsReady } from '../lib/webFonts'
 import { SlideView } from './SlideView'
 import { Icon } from './Icon'
 
@@ -237,6 +238,7 @@ export function PrintView() {
       useEditor.setState({ printing: false })
     }
     ;(async () => {
+      await documentFontsReady(useEditor.getState().doc)
       await document.fonts.ready
       await Promise.all([...ref.current!.querySelectorAll('img')].map((img) => img.decode().catch(() => {})))
       if (cancelled) return

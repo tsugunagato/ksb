@@ -10,12 +10,12 @@ const OPTIONS: { value: PptxFonts; title: string; about: string }[] = [
   {
     value: 'system',
     title: 'どのPCでも同じに見えるフォント',
-    about: '本文は游ゴシック、コードは Consolas に置き換えます。渡す相手のPCにフォントがなくても崩れません。',
+    about: 'ゴシック体は游ゴシック、明朝体は游明朝、コードは Consolas に置き換えます。渡す相手のPCにフォントがなくても崩れません。',
   },
   {
     value: 'ksb',
     title: 'ksb と同じフォント',
-    about: 'Zen Kaku Gothic New・Inter・JetBrains Mono のままです。開くPCに入っていないと、別のフォント（多くは明朝体）で表示されます。',
+    about: 'ksb で選んだフォントのままです。開くPCに入っていないと、別のフォント（多くは明朝体）で表示されます。',
   },
 ]
 

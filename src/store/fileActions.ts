@@ -1,7 +1,7 @@
 import { get as idbGet, set as idbSet } from 'idb-keyval'
 import type { Asset, KsbDocument } from '../model/types'
 import { emptyDocument } from '../model/factory'
-import { decodeKsb, encodeKsb, KsbFormatError, usedAssetIds, type RawAsset } from '../lib/ksbFile'
+import { decodeKsb, encodeKsb, KsbFormatError, normalizeDocument, usedAssetIds, type RawAsset } from '../lib/ksbFile'
 import { isDirty, loadDocument, showToast, useEditor } from './store'
 import { pickFiles } from '../lib/pickFiles'
 import type { ImageInfo, PptxFonts } from '../lib/pptx'
@@ -170,10 +170,11 @@ export const restoreAutosave = async (): Promise<boolean> => {
   try {
     const data = await idbGet<AutosaveData>(AUTOSAVE_KEY)
     if (!data?.doc?.slides?.length) return false
-    loadDocument(data.doc, fromRaw(data.assets), {
+    const doc = normalizeDocument(data.doc)
+    loadDocument(doc, fromRaw(data.assets), {
       handle: data.handle ?? null,
       name: data.fileName,
-      savedDoc: data.savedToFile ? data.doc : null,
+      savedDoc: data.savedToFile ? doc : null,
     })
     return true
   } catch {

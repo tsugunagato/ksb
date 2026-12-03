@@ -134,7 +134,7 @@ async function doctor() {
     try {
       const { page, errors, context } = await newPage(browser)
       check('app renders canvas', await page.locator('.canvas .slide-surface').count() === 1)
-      check('toolbar present', await page.getByTitle('線・矢印（L）').count() === 1)
+      check('toolbar present', await page.getByRole('button', { name: '線・矢印を描く', exact: true }).count() === 1)
       check('no console errors', errors.length === 0, errors.join(' | '))
       await context.close()
     } finally {

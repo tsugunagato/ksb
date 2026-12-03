@@ -56,11 +56,11 @@ A journey fails on any console error or `pageerror`. It also fails on any unexpe
 
 To add a journey, use these handles from the app. Prefer them to coordinates:
 
-- **Toolbar tools:** `getByTitle('選択（V）')`, `'テキスト（T）'`, `'四角形（R）'`, `'楕円（O）'`, `'線・矢印（L）'`, or the keys `v t r o l`.
-- **Inserts:** `getByTitle('表' | 'グラフ' | 'コード' | '画像（I）', { exact: true })`. Each inserts on the current slide and selects the new object. Code blocks start in edit mode.
-- **File menu:** `getByTitle('ファイル', { exact: true })`, then `.menu-item` with text `新規作成`, `開く`, `保存`, `名前を付けて保存`, `PDFに書き出し`, `PowerPointに書き出し…` (opens the font dialog; see `features/files.md`).
-- **Present:** `.play` (fullscreen show) or `getByTitle('発表者ビューで発表')`. The show is `.show` and its counter is `.show-counter` (`"1 / 2"`).
-- **Filmstrip:** `.film .thumb` (nth = slide), `getByTitle('スライドを追加')` opens the layout picker.
+- **Toolbar tools:** buttons named by `aria-label` (the label slides out on hover, the buttons have no `title`): `getByRole('button', { name: '選択' | 'テキストを挿入' | '四角形を描く' | '楕円を描く' | '線・矢印を描く', exact: true })`, or the keys `v t r o l`.
+- **Inserts:** `getByRole('button', { name: '画像を挿入' | '表を挿入' | 'グラフを挿入' | 'コードブロックを挿入', exact: true })`. Each inserts on the current slide and selects the new object. Code blocks start in edit mode.
+- **File menu:** `getByRole('button', { name: 'ファイル', exact: true })`, then `.menu-item` with text `新規作成`, `開く`, `保存`, `名前を付けて保存`, `PDFに書き出し`, `PowerPointに書き出し…` (opens the font dialog; see `features/files.md`).
+- **Present:** `.play` (fullscreen show) or `getByRole('button', { name: '発表者ビューで発表' })`. The show is `.show` and its counter is `.show-counter` (`"1 / 2"`).
+- **Filmstrip:** `.film .thumb` (nth = slide), `getByTitle('スライドを追加')` opens the template picker (dialog `テンプレート`, items `.layout-item` by name).
 - **Context panel** for the selection: `.ctx`. Chart kinds are buttons `棒 / 折れ線 / 円 / ドーナツ`, the code language is `.ctx select`, and the chart data editor opens with the button `データを編集` and closes with `完了`; its cells are `[data-grid="row,col"]`.
 - **Table cells on the slide:** `.canvas td[data-cell="row,col"]`. Double-click to edit; Tab and Enter move.
 

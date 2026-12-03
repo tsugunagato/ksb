@@ -17,7 +17,7 @@ A table is an object with rows of text cells and column widths stored as fractio
 
 ## Driving it with ksb.mjs
 
-- **Insert and type.** `drive table` clicks `getByTitle('表', { exact: true })`, double-clicks `.canvas td[data-cell="1,0"]`, types `A1`, Tab, `B1`, eight more Tabs, `new`, then Esc. Proof: `rows.length === 5`, `rows[1]` starts `A1, B1`, and `rows[4][0] === 'new'`.
+- **Insert and type.** `drive table` clicks the `表を挿入` toolbar button, double-clicks `.canvas td[data-cell="1,0"]`, types `A1`, Tab, `B1`, eight more Tabs, `new`, then Esc. Proof: `rows.length === 5`, `rows[1]` starts `A1, B1`, and `rows[4][0] === 'new'`.
 - **Height.** Proof: `.canvas .obj-table` `offsetHeight` equals the stored `h` within 1px.
 - **Resize.** Drag from the first border (`x + cols[0]*w`) +100 slide px. Proof: the first column's width grew by 100 (±3).
 

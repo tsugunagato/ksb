@@ -1,3 +1,5 @@
+import type { FontFamily } from './fonts'
+
 export const SLIDE_W = 1920
 export const SLIDE_H = 1080
 
@@ -5,9 +7,12 @@ export type TextAlign = 'left' | 'center' | 'right'
 export type VAlign = 'top' | 'middle' | 'bottom'
 
 export interface TextStyle {
-  fontFamily: string
+  fontFamily: FontFamily
   fontSize: number
   fontWeight: number
+  italic: boolean
+  /** 取り消し線 */
+  strike: boolean
   color: string
   align: TextAlign
   vAlign: VAlign
@@ -135,6 +140,8 @@ export interface KsbDocument {
   width: number
   height: number
   slides: Slide[]
+  /** すべてのスライドの右下にページ番号を出す */
+  slideNumbers: boolean
 }
 
 /** どのスライドにあっても、IDでオブジェクトを探す（immer の下書きにもそのまま使える） */

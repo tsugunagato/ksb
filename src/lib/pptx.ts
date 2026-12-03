@@ -5,7 +5,8 @@ import type {
   TableObject, TextObject, TextStyle,
 } from '../model/types'
 import { isPieKind } from '../model/types'
-import { chartColor } from '../model/factory'
+import { SLIDE_NUMBER, chartColor } from '../model/factory'
+import { CODE_FONT, FONT_KINDS, fontOf, type FontFamily } from '../model/fonts'
 import { highlight } from './highlight'
 
 /** 画像の中身と元の大きさ（px）。ブラウザ側で用意して渡す */
@@ -43,27 +44,19 @@ const hex = (c: string | null | undefined): string | undefined => {
  */
 export type PptxFonts = 'system' | 'ksb'
 
-const CODE_FONT = 'JetBrains Mono'
+/** ksb の書体を PowerPoint の書体名にする。'system' では書体の種類（ゴシック・明朝・等幅など）ごとに決めた書体にする */
+type Face = (family: FontFamily) => string
 
-const SYSTEM_FONT: Record<string, string> = {
-  'Zen Kaku Gothic New': 'Yu Gothic',
-  Inter: 'Yu Gothic',
-  [CODE_FONT]: 'Consolas',
-}
-
-/** CSS の font-family を PowerPoint の書体名にする */
-type Face = (family: string) => string
-
-const faceFor = (fonts: PptxFonts): Face => (family) => {
-  const first = family.split(',')[0].trim().replace(/^["']|["']$/g, '')
-  return fonts === 'system' ? (SYSTEM_FONT[first] ?? first) : first
-}
+const faceFor = (fonts: PptxFonts): Face => (family) =>
+  fonts === 'system' ? FONT_KINDS[fontOf(family).kind].system : family
 
 /** 文字の見た目。行の高さは「固定値」で指定する（CSS の line-height と同じく、行の間隔を px で決める） */
 const textProps = (s: TextStyle, face: Face) => ({
   fontFace: face(s.fontFamily),
   fontSize: pt(s.fontSize),
   bold: s.fontWeight >= 600,
+  italic: s.italic,
+  strike: s.strike ? ('sngStrike' as const) : undefined,
   color: hex(s.color),
   align: s.align,
   valign: s.vAlign,
@@ -433,6 +426,17 @@ export const buildPptx = (
     const slide = pptx.addSlide()
     slide.background = { color: hex(s.background) ?? 'FFFFFF' }
     for (const o of s.objects) addObject(pptx, slide, o, images, face)
+    if (doc.slideNumbers) {
+      slide.slideNumber = {
+        ...box(SLIDE_NUMBER),
+        fontFace: face(SLIDE_NUMBER.fontFamily),
+        fontSize: pt(SLIDE_NUMBER.fontSize),
+        color: hex(SLIDE_NUMBER.color),
+        align: 'right',
+        valign: 'middle',
+        margin: 0,
+      }
+    }
     if (s.notes) slide.addNotes(s.notes)
   }
   return pptx

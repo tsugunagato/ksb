@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import type { Asset, Slide, SlideObject, TextStyle } from '../model/types'
 import { SLIDE_H, SLIDE_W, findObject, isAutoHeight, isEditable } from '../model/types'
+import { fontCss } from '../model/fonts'
+import { SLIDE_NUMBER } from '../model/factory'
 import { patchSilently, useEditor } from '../store/store'
 import { finishEditing } from '../store/editing'
 import { CodeView } from './objects/CodeView'
@@ -9,9 +11,11 @@ import { ChartView } from './objects/ChartView'
 import { LineView } from './objects/LineView'
 
 const textCss = (s: TextStyle): CSSProperties => ({
-  fontFamily: s.fontFamily,
+  fontFamily: fontCss(s.fontFamily),
   fontSize: s.fontSize,
   fontWeight: s.fontWeight,
+  fontStyle: s.italic ? 'italic' : undefined,
+  textDecorationLine: s.strike ? 'line-through' : undefined,
   color: s.color,
   textAlign: s.align,
   lineHeight: s.lineHeight,
@@ -176,8 +180,22 @@ interface SlideViewProps {
   className?: string
 }
 
+const slideNumberCss: CSSProperties = {
+  left: SLIDE_NUMBER.x,
+  top: SLIDE_NUMBER.y,
+  width: SLIDE_NUMBER.w,
+  height: SLIDE_NUMBER.h,
+  lineHeight: `${SLIDE_NUMBER.h}px`,
+  fontFamily: fontCss(SLIDE_NUMBER.fontFamily),
+  fontSize: SLIDE_NUMBER.fontSize,
+  fontWeight: SLIDE_NUMBER.fontWeight,
+  color: SLIDE_NUMBER.color,
+}
+
 export function SlideView({ slide, scale, interactive = false, editingId = null, className }: SlideViewProps) {
   const assets = useEditor((s) => s.assets)
+  // 文書の中のスライドだけに番号を出す（テンプレートの見本には出さない）
+  const number = useEditor((s) => (s.doc.slideNumbers ? s.doc.slides.findIndex((x) => x.id === slide.id) + 1 : 0))
   return (
     <div className={className ? `slide-frame ${className}` : 'slide-frame'} style={{ width: SLIDE_W * scale, height: SLIDE_H * scale }}>
       <div className="slide-surface" style={{ width: SLIDE_W, height: SLIDE_H, transform: `scale(${scale})`, background: slide.background }}>
@@ -190,6 +208,11 @@ export function SlideView({ slide, scale, interactive = false, editingId = null,
             interactive={interactive}
           />
         ))}
+        {number > 0 && (
+          <div className="slide-number" style={slideNumberCss}>
+            {number}
+          </div>
+        )}
       </div>
     </div>
   )

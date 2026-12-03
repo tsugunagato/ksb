@@ -8,7 +8,7 @@ import { SlideView } from './SlideView'
 const THUMB_W = 176
 const close = () => useEditor.setState({ layoutPicker: false })
 
-/** スライドを追加するときに選ぶレイアウトの一覧 */
+/** スライドを追加するときに選ぶテンプレートの一覧 */
 export function LayoutPicker() {
   const open = useEditor((s) => s.layoutPicker)
   // 見本は開くたびに作る（IDは追加するときに作り直す）
@@ -24,8 +24,8 @@ export function LayoutPicker() {
   if (!open) return null
   return (
     <div className="picker-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="float layout-picker" role="dialog" aria-label="レイアウトを選ぶ">
-        <h4>レイアウトを選んで追加</h4>
+      <div className="float layout-picker" role="dialog" aria-label="テンプレート">
+        <h4>テンプレート</h4>
         <div className="layout-grid">
           {previews.map((l) => (
             <button

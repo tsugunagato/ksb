@@ -3,6 +3,7 @@ import type {
   TextObject, TextStyle,
 } from './types'
 import { SLIDE_H, SLIDE_W, lineBox } from './types'
+import { DEFAULT_FONT, NUMBER_FONT } from './fonts'
 
 export const uid = () => crypto.randomUUID().slice(0, 8)
 
@@ -26,13 +27,24 @@ const CHART_COLORS = ['#6E56CF', '#F0457A', '#F5B94E', '#4FC48B', '#3B82F6', '#A
 /** i 番目の系列（円グラフなら項目）の既定の色。色が足りなければ最初から繰り返す */
 export const chartColor = (i: number) => CHART_COLORS[i % CHART_COLORS.length]
 
-export const FONT_SANS = '"Zen Kaku Gothic New", "Inter", sans-serif'
-export const FONT_NUM = '"Inter", "Zen Kaku Gothic New", sans-serif'
+/** ページ番号を置く枠（右下）と文字。編集画面・発表・PDF・PowerPoint で共通 */
+export const SLIDE_NUMBER = {
+  x: SLIDE_W - 64 - 240,
+  y: SLIDE_H - 40 - 36,
+  w: 240,
+  h: 36,
+  fontFamily: NUMBER_FONT,
+  fontSize: 24,
+  fontWeight: 500,
+  color: PALETTE.muted,
+} as const
 
 export const textStyle = (patch: Partial<TextStyle> = {}): TextStyle => ({
-  fontFamily: FONT_SANS,
+  fontFamily: DEFAULT_FONT,
   fontSize: 40,
   fontWeight: 500,
+  italic: false,
+  strike: false,
   color: PALETTE.ink,
   align: 'left',
   vAlign: 'top',
@@ -136,7 +148,7 @@ export const createChart = (x: number, y: number, kind: ChartKind = 'bar', patch
   ],
   legend: true,
   values: false,
-  style: textStyle({ fontSize: 26, color: PALETTE.muted, fontFamily: FONT_NUM }),
+  style: textStyle({ fontSize: 26, color: PALETTE.muted, fontFamily: NUMBER_FONT }),
   ...patch,
 })
 
@@ -172,6 +184,7 @@ export const emptyDocument = (): KsbDocument => ({
   width: SLIDE_W,
   height: SLIDE_H,
   slides: [createSlide()],
+  slideNumbers: false,
 })
 
 /** 番号・見出し・本文をまとめたカード（グループ） */
@@ -180,7 +193,7 @@ export const card = (x: number, n: string, head: string, body: string, y = 560):
   const dy = y - 560
   return [
     createShape('rect', x, y, 520, 360, { groupId }),
-    createText(x + 48, 608 + dy, { groupId, w: 424, h: 36, text: n, style: textStyle({ fontSize: 24, fontWeight: 700, color: PALETTE.accent, fontFamily: '"Inter", sans-serif' }) }),
+    createText(x + 48, 608 + dy, { groupId, w: 424, h: 36, text: n, style: textStyle({ fontSize: 24, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT }) }),
     createText(x + 48, 680 + dy, { groupId, w: 424, h: 68, text: head, style: textStyle({ fontSize: 48, fontWeight: 700, lineHeight: 1.4 }) }),
     createText(x + 48, 768 + dy, { groupId, w: 424, h: 96, text: body, style: textStyle({ fontSize: 30, color: PALETTE.muted, lineHeight: 1.6 }) }),
   ]
@@ -196,18 +209,19 @@ export const sampleDocument = (): KsbDocument => ({
     {
       ...createSlide([
         createShape('rect', 132, 340, 96, 10, { fill: PALETTE.accent, radius: 5 }),
-        createText(132, 120, { w: 900, h: 40, text: 'KSB', style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: '"Inter", sans-serif' }) }),
+        createText(132, 120, { w: 900, h: 40, text: 'KSB', style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT }) }),
         createText(132, 390, { w: 1600, h: 300, text: 'シンプルなスライド。\n情熱的な発表。', style: textStyle({ fontSize: 120, fontWeight: 900, lineHeight: 1.2 }) }),
         createText(132, 760, { w: 1400, h: 60, text: 'ダブルクリックで文字を編集できます', style: textStyle({ fontSize: 40, color: PALETTE.muted }) }),
       ]),
       notes: '表紙。ここに話す内容をメモできます。',
     },
     createSlide([
-      createText(132, 120, { w: 900, h: 40, text: '02 — 方針', style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: '"Inter", sans-serif' }) }),
+      createText(132, 120, { w: 900, h: 40, text: '02 — 方針', style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT }) }),
       createText(132, 190, { w: 1500, h: 240, text: '文章をつかんで、\nキレイに並べる', style: textStyle({ fontSize: 88, fontWeight: 700, lineHeight: 1.3 }) }),
       ...card(132, '01', '書く', 'テキストも図も、置くだけで\n整う'),
       ...card(700, '02', '並べる', '端・中央・等間隔に吸い付く'),
       ...card(1268, '03', '見せる', 'ワンクリックでそのまま発表'),
     ]),
   ],
+  slideNumbers: false,
 })

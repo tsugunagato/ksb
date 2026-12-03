@@ -1,12 +1,18 @@
 import { showToast, useEditor } from './store'
+import { documentFontsReady } from '../lib/webFonts'
 
 const get = useEditor.getState
 const set = useEditor.setState
 
 const currentIndex = () => Math.max(0, get().doc.slides.findIndex((s) => s.id === get().slideId))
 
-export const startPresentation = (mode: 'fullscreen' | 'presenter', fromStart = false) =>
+/** 書体の読み込みを待つ上限。全画面や別ウィンドウは、クリックの直後でないと開けないため */
+const FONT_WAIT_MS = 1500
+
+export const startPresentation = async (mode: 'fullscreen' | 'presenter', fromStart = false) => {
+  await Promise.race([documentFontsReady(get().doc), new Promise((r) => setTimeout(r, FONT_WAIT_MS))])
   set({ presenting: mode, presentIndex: fromStart ? 0 : currentIndex(), editing: null })
+}
 
 export const stopPresentation = () => {
   const { doc, presentIndex } = get()

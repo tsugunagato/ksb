@@ -15,6 +15,9 @@ Fullscreen slideshow, plus a presenter view with notes, timer, and next slide th
 
 - **Show.** `drive present` clicks `.play` and waits for `.show`. Proof: `.show-counter` reads `1 / 2`. ArrowRight makes it `2 / 2`. Escape detaches `.show`, and the store's `presenting` is `null`.
 
+- **Slide numbers.** `drive slide-numbers` checks `.show .slide-number` in the slideshow; see `slide-numbers.md`.
+- Starting a show waits up to 1.5 s for the document's fonts (`startPresentation` in `src/store/presentation.ts`).
+
 ## Gotchas
 
 - Headless Chrome cannot enter real fullscreen. The show still renders, and the journey proves navigation, not fullscreen.

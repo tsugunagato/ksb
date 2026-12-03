@@ -9,8 +9,9 @@ import { isEditable } from '../model/types'
 
 const get = useEditor.getState
 
+/** 文字の入力中や、一覧（select）を操作中。Esc や矢印はそちらに任せる */
 const isTyping = (t: EventTarget | null) =>
-  t instanceof HTMLElement && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')
+  t instanceof HTMLElement && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.closest('select') !== null)
 
 const stepSlide = (delta: number) => {
   const { doc, slideId } = get()

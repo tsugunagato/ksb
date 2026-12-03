@@ -295,6 +295,11 @@ export const setTitle = (title: string) =>
     d.title = title.trim() || '無題のスライド'
   })
 
+export const setSlideNumbers = (on: boolean) =>
+  commit((d) => {
+    d.slideNumbers = on
+  })
+
 // ── 画像 ──
 
 export const readImageSize = (url: string) =>

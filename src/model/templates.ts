@@ -1,10 +1,11 @@
 import type { Slide } from './types'
 import {
-  FONT_NUM, PALETTE, card, createChart, createCode, createShape, createSlide, createTable, createText, textStyle,
+  PALETTE, card, createChart, createCode, createShape, createSlide, createTable, createText, textStyle,
 } from './factory'
+import { NUMBER_FONT } from './fonts'
 
 /**
- * スライドのレイアウト。選ぶたびに新しいIDで作り直す。
+ * スライドのテンプレート。選ぶたびに新しいIDで作り直す。
  * 余白は左右 132、見出しの小ラベルは y=120 にそろえている。
  */
 
@@ -12,13 +13,26 @@ const M = 132
 const W = 1920 - M * 2
 
 const kicker = (text: string, y = 120) =>
-  createText(M, y, { w: 900, h: 40, text, style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: FONT_NUM }) })
+  createText(M, y, { w: 900, h: 40, text, style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT }) })
 
 const title = (text: string, y = 190, fontSize = 72) =>
   createText(M, y, { w: W, h: 110, text, style: textStyle({ fontSize, fontWeight: 700, lineHeight: 1.3 }) })
 
 const body = (text: string, x: number, y: number, w: number, patch = {}) =>
   createText(x, y, { w, h: 200, text, style: textStyle({ fontSize: 36, lineHeight: 1.7, color: PALETTE.ink, ...patch }) })
+
+/** 自己紹介の右半分：項目名と中身 */
+const PROFILE_X = 1020
+const PROFILE = [
+  ['所属', '会社名・チーム名'],
+  ['肩書き', 'エンジニア'],
+  ['好きな技術', 'TypeScript, React'],
+  ['GitHub', '@username'],
+  ['Twitter', '@username'],
+]
+
+/** シネスコの帯。目にやさしい、黒より少し明るい炭色 */
+const CINEMA_BAND = '#2F2E36'
 
 export interface Layout {
   id: string
@@ -40,11 +54,37 @@ export const LAYOUTS: Layout[] = [
       ]),
   },
   {
+    id: 'toc',
+    name: 'お品書き',
+    make: () =>
+      createSlide([
+        kicker('CONTENTS'),
+        title('お品書き'),
+        ...['ひとつめの話題', 'ふたつめの話題', 'みっつめの話題', 'よっつめの話題'].flatMap((text, i) => [
+          createText(M, 400 + i * 130, { w: 140, h: 72, text: String(i + 1).padStart(2, '0'), style: textStyle({ fontSize: 48, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT }) }),
+          createText(M + 160, 400 + i * 130, { w: 1300, h: 72, text, style: textStyle({ fontSize: 48, fontWeight: 700 }) }),
+        ]),
+      ]),
+  },
+  {
+    id: 'profile',
+    name: '自己紹介',
+    make: () =>
+      createSlide([
+        createText(PROFILE_X, 200, { w: 1920 - M - PROFILE_X, h: 130, text: '名前', style: textStyle({ fontSize: 96, fontWeight: 900, lineHeight: 1.3 }) }),
+        createShape('rect', PROFILE_X, 360, 96, 10, { fill: PALETTE.accent, radius: 5 }),
+        ...PROFILE.flatMap(([label, value], i) => [
+          createText(PROFILE_X, 434 + i * 100, { w: 240, h: 54, text: label, style: textStyle({ fontSize: 28, fontWeight: 700, color: PALETTE.muted }) }),
+          createText(PROFILE_X + 260, 426 + i * 100, { w: 1920 - M - PROFILE_X - 260, h: 54, text: value, style: textStyle({ fontSize: 36 }) }),
+        ]),
+      ]),
+  },
+  {
     id: 'section',
     name: '章の区切り',
     make: () => ({
       ...createSlide([
-        createText(M, 300, { w: 800, h: 240, text: '01', style: textStyle({ fontSize: 200, fontWeight: 700, color: PALETTE.accent, fontFamily: FONT_NUM, lineHeight: 1.1 }) }),
+        createText(M, 300, { w: 800, h: 240, text: '01', style: textStyle({ fontSize: 200, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT, lineHeight: 1.1 }) }),
         createText(M, 560, { w: W, h: 130, text: '章のタイトル', style: textStyle({ fontSize: 96, fontWeight: 900, lineHeight: 1.25 }) }),
         createText(M, 720, { w: 1300, h: 60, text: 'この章で話すことを一言で', style: textStyle({ fontSize: 40, color: PALETTE.muted }) }),
       ]),
@@ -92,9 +132,17 @@ export const LAYOUTS: Layout[] = [
     make: () =>
       createSlide([
         kicker('04 — 結果'),
-        createText(M, 300, { w: W, h: 330, text: '87%', style: textStyle({ fontSize: 280, fontWeight: 700, color: PALETTE.accent, fontFamily: FONT_NUM, lineHeight: 1.1 }) }),
+        createText(M, 300, { w: W, h: 330, text: '87%', style: textStyle({ fontSize: 280, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT, lineHeight: 1.1 }) }),
         createText(M, 680, { w: 1400, h: 70, text: 'この数字が意味することを一文で', style: textStyle({ fontSize: 48, fontWeight: 700 }) }),
         createText(M, 780, { w: 1400, h: 50, text: '出典・補足', style: textStyle({ fontSize: 30, color: PALETTE.muted }) }),
+      ]),
+  },
+  {
+    id: 'impact',
+    name: 'インパクト',
+    make: () =>
+      createSlide([
+        createText(M, 210, { w: W, h: 660, text: '夢は\nでっかく', style: textStyle({ fontSize: 300, fontWeight: 900, lineHeight: 1.1, align: 'center' }) }),
       ]),
   },
   {
@@ -102,7 +150,7 @@ export const LAYOUTS: Layout[] = [
     name: '引用',
     make: () =>
       createSlide([
-        createText(M, 180, { w: 300, h: 260, text: '“', style: textStyle({ fontSize: 280, fontWeight: 700, color: PALETTE.accent, fontFamily: FONT_NUM, lineHeight: 1 }) }),
+        createText(M, 180, { w: 300, h: 260, text: '“', style: textStyle({ fontSize: 280, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT, lineHeight: 1 }) }),
         createText(M, 430, { w: 1500, h: 200, text: '大いなる力には、\n大いなる責任が伴う。', style: textStyle({ fontSize: 72, fontWeight: 700, lineHeight: 1.45 }) }),
         createText(M, 720, { w: 1200, h: 50, text: '— 名前・肩書き', style: textStyle({ fontSize: 36, color: PALETTE.muted }) }),
       ]),
@@ -143,6 +191,16 @@ export const LAYOUTS: Layout[] = [
         kicker('07 — 推移'),
         title('数字の変化を見せる', 190, 64),
         createChart(M, 360, 'bar', { w: W, h: 600 }),
+      ]),
+  },
+  {
+    id: 'cinema',
+    name: 'シネスコ',
+    make: () =>
+      createSlide([
+        // 上 15%・下 10% の帯
+        createShape('rect', 0, 0, 1920, 162, { fill: CINEMA_BAND, radius: 0 }),
+        createShape('rect', 0, 1080 - 108, 1920, 108, { fill: CINEMA_BAND, radius: 0 }),
       ]),
   },
   {

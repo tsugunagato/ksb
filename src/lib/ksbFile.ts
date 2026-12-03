@@ -1,5 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
-import type { KsbDocument } from '../model/types'
+import type { KsbDocument, SlideObject, TextStyle } from '../model/types'
+import { hasStyle } from '../model/types'
+import { parseFontFamily } from '../model/fonts'
 
 /**
  * .ksb の中身は ZIP。
@@ -42,6 +44,25 @@ const EXT: Record<string, string> = {
 export const usedAssetIds = (doc: KsbDocument) =>
   new Set(doc.slides.flatMap((s) => s.objects.flatMap((o) => (o.type === 'image' ? [o.assetId] : []))))
 
+const normalizeStyle = (s: TextStyle): TextStyle => ({
+  ...s,
+  fontFamily: parseFontFamily(s.fontFamily),
+  italic: s.italic === true,
+  strike: s.strike === true,
+})
+
+const normalizeObject = (o: SlideObject): SlideObject => (hasStyle(o) ? { ...o, style: normalizeStyle(o.style) } : o)
+
+/**
+ * 保存されていた文書を、いまの形にそろえる（.ksb と自動保存を読み込むときに一度だけ通す）。
+ * 古い文書にない項目は既定値にし、書体は CSS の並びから書体名にする
+ */
+export const normalizeDocument = (doc: KsbDocument): KsbDocument => ({
+  ...doc,
+  slideNumbers: doc.slideNumbers === true,
+  slides: doc.slides.map((s) => ({ ...s, objects: s.objects.map(normalizeObject) })),
+})
+
 export const encodeKsb = (doc: KsbDocument, assets: RawAsset[]): Uint8Array => {
   const used = usedAssetIds(doc)
   const list = assets.filter((a) => used.has(a.id))
@@ -76,7 +97,7 @@ export const decodeKsb = (bytes: Uint8Array): { doc: KsbDocument; assets: RawAss
   const manifest = JSON.parse(strFromU8(rawManifest)) as Manifest
   if (manifest.format !== KSB_FORMAT) throw new KsbFormatError('.ksb 形式ではありません')
   if (manifest.version > KSB_VERSION) throw new KsbFormatError('新しいバージョンのアプリで作られたファイルです')
-  const doc = JSON.parse(strFromU8(rawDoc)) as KsbDocument
+  const doc = normalizeDocument(JSON.parse(strFromU8(rawDoc)) as KsbDocument)
   const assets = manifest.assets.flatMap((a) => (files[a.path] ? [{ id: a.id, mime: a.mime, bytes: files[a.path] }] : []))
   return { doc, assets }
 }

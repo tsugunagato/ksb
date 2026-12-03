@@ -12,12 +12,14 @@ One file per user-facing feature. Each says how a user reaches it, which journey
 | Saving and opening .ksb files, PowerPoint export | [files.md](files.md) | `file-save-open`, `discard-guard`, `pptx-export` |
 | Images | [images.md](images.md) | `image` |
 | Presenting | [presenting.md](presenting.md) | `present` |
+| Fonts, italic, strikethrough, line spacing, old documents | [text-style.md](text-style.md) | `text-style`, `old-document` |
+| Slide numbers | [slide-numbers.md](slide-numbers.md) | `slide-numbers` |
+| Templates (the `スライドを追加` picker) | [templates.md](templates.md) | `templates` |
 
 Not driven yet. Add a journey before claiming these work:
 
 - image paste and drop, fit, and radius
-- slide layouts (the `スライドを追加` picker)
 - the slide list (reorder, duplicate, delete)
 - the light and dark theme toggle
-- PDF export (print dialog)
+- PDF export through the real print dialog (`slide-numbers` stands in for `window.print` and reads the print pages)
 - the presenter view's audience popup
