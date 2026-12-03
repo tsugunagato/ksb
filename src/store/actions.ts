@@ -1,6 +1,6 @@
 import type { Draft } from 'immer'
 import type { KsbDocument, Rect, Slide, SlideObject } from '../model/types'
-import { cloneObject, createChart, createCode, createImage, createSlide, createTable, uid } from '../model/factory'
+import { UNTITLED, cloneObject, createChart, createCode, createImage, createSlide, createTable, uid } from '../model/factory'
 import { boundsOf } from '../lib/geometry'
 import { pickFiles } from '../lib/pickFiles'
 import { addAsset, commit, currentSlide, showToast, useEditor, type Tool } from './store'
@@ -208,7 +208,7 @@ export const ungroupSelection = () =>
     delete o.groupId
   })
 
-export type LayerMove = 'front' | 'forward' | 'backward' | 'back'
+type LayerMove = 'front' | 'forward' | 'backward' | 'back'
 
 export const moveLayer = (kind: LayerMove) => {
   const sel = new Set(get().selection)
@@ -292,7 +292,7 @@ export const updateSlide = (fn: (s: Draft<Slide>) => void, id = get().slideId) =
 
 export const setTitle = (title: string) =>
   commit((d) => {
-    d.title = title.trim() || '無題のスライド'
+    d.title = title.trim() || UNTITLED
   })
 
 export const setSlideNumbers = (on: boolean) =>

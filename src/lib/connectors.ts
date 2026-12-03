@@ -9,11 +9,9 @@ import { lineBox, lineEnds } from '../model/types'
  */
 
 export type Point = { x: number; y: number }
-export type Side = Exclude<Anchor, 'auto'>
+type Side = Exclude<Anchor, 'auto'>
 
 export const SIDES: Side[] = ['n', 'e', 's', 'w']
-
-export const canBind = (o: SlideObject) => o.type !== 'line'
 
 const center = (r: Rect): Point => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
 
@@ -27,7 +25,7 @@ export const anchorPoint = (r: Rect, side: Side): Point => {
 }
 
 /** 相手の点に向いている辺を選ぶ（縦横比を考えて、どちらの方向にはみ出しているかで決める） */
-export const facingSide = (r: Rect, toward: Point): Side => {
+const facingSide = (r: Rect, toward: Point): Side => {
   const c = center(r)
   const dx = (toward.x - c.x) / Math.max(1, r.w)
   const dy = (toward.y - c.y) / Math.max(1, r.h)
@@ -52,7 +50,7 @@ export const resolveEnds = (line: LineObject, find: (id: string) => Rect | undef
   const refB = refOf(line.endBind, b, { x: raw.x2, y: raw.y2 })
   const p1 = a ? bindPoint(a, line.startBind!.anchor, refB) : { x: raw.x1, y: raw.y1 }
   const p2 = b ? bindPoint(b, line.endBind!.anchor, refA) : { x: raw.x2, y: raw.y2 }
-  return { p1: round(p1), p2: round(p2), a, b }
+  return { p1: round(p1), p2: round(p2) }
 }
 
 const sameRect = (r: Rect, q: Rect) => r.x === q.x && r.y === q.y && r.w === q.w && r.h === q.h
@@ -123,7 +121,7 @@ export const findBind = (
   const margin = 10 / scale
   const snap = 16 / scale
   const inside = (o: SlideObject) =>
-    canBind(o) && !exclude.has(o.id) &&
+    o.type !== 'line' && !exclude.has(o.id) &&
     p.x >= o.x - margin && p.x <= o.x + o.w + margin && p.y >= o.y - margin && p.y <= o.y + o.h + margin
   for (let i = objects.length - 1; i >= 0; i--) {
     let o = objects[i]

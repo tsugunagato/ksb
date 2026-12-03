@@ -5,10 +5,10 @@ import type { Rect } from '../model/types'
  * x軸とy軸は同じ処理なので、矩形を「主軸」と「交差軸」の区間に置き換えて1本のコードで扱う。
  */
 
-export type Axis = 'x' | 'y'
+type Axis = 'x' | 'y'
 
 /** axis='x' なら x=pos の縦線（交差軸 from〜to の範囲に引く） */
-export interface LineGuide {
+interface LineGuide {
   kind: 'line'
   axis: Axis
   pos: number
@@ -17,7 +17,7 @@ export interface LineGuide {
 }
 
 /** axis='x' なら x=from〜to の横向きの間隔表示（交差軸 at の位置） */
-export interface GapGuide {
+interface GapGuide {
   kind: 'gap'
   axis: Axis
   from: number

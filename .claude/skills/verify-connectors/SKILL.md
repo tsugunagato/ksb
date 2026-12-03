@@ -94,7 +94,7 @@ Not covered:
 
 | Covered code | What the check relies on |
 | --- | --- |
-| `src/lib/connectors.ts`: `syncConnectors`, `resolveEnds`, `bindPoint`, `facingSide`, `anchorPoint`, `findBind`, `canBind` | all logic under test |
+| `src/lib/connectors.ts`: `syncConnectors`, `resolveEnds`, `bindPoint`, `facingSide`, `anchorPoint`, `findBind` | all logic under test |
 | `src/store/store.ts`: `apply`, `commit`, `patchSilently`, `beginTx` / `liveTx` / `endTx`, `noteMoved`, `undo`, `redo`, `loadDocument` | every edit funnels through `apply`; drags record moved objects in `txMoved` |
 | `src/store/actions.ts`: `addObjects`, `updateObjects` / `updateSelected`, `deleteSelection`, `cloneAll`, `duplicateSelection`, `copySelection` / `cutSelection` / `pasteClipboard`, `nudge`, `align`, `distribute`, `groupSelection` / `ungroupSelection`, `moveLayer`, `select`, `expandGroup` | called directly |
 | `src/lib/snap.ts`: `snapMove`, `snapResize`, `snapPoint` | called through `src/lib/gestures.ts` |

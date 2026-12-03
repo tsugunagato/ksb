@@ -90,7 +90,7 @@ export type ChartKind = (typeof CHART_KINDS)[number]
 /** 項目ごとの割合を表すグラフ（系列ではなく項目に色を付ける） */
 export const isPieKind = (k: ChartKind) => k === 'pie' || k === 'donut'
 
-export interface ChartSeries {
+interface ChartSeries {
   name: string
   color: string
   values: number[]

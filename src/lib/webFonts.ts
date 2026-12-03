@@ -24,7 +24,7 @@ const addStylesheet = (href: string) =>
 const loading = new Map<FontFamily, Promise<void>>()
 
 /** 書体の stylesheet を読み込む（1つの書体につき1回） */
-export const ensureFont = (family: FontFamily) => {
+const ensureFont = (family: FontFamily) => {
   let p = loading.get(family)
   if (!p) {
     p = addStylesheet(`${CSS2}?family=${googleSpec(fontOf(family))}&display=swap`)

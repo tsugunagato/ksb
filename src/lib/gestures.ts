@@ -13,7 +13,7 @@ export const SNAP_PX = 6
 const frame = { w: SLIDE_W, h: SLIDE_H }
 
 /** free: ⌘ / Ctrl を押している（吸い付けない） */
-export type Keys = { shift: boolean; free: boolean }
+type Keys = { shift: boolean; free: boolean }
 export type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
 
 /** 移動：Shift なら縦か横に固定、⌘ を押していなければほかのオブジェクトに吸い付ける */

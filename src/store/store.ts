@@ -6,16 +6,16 @@ import { syncConnectors } from '../lib/connectors'
 
 export type Tool = 'select' | 'text' | 'rect' | 'ellipse' | 'line'
 export type DrawTool = Exclude<Tool, 'select'>
-export type Mutator = (d: Draft<KsbDocument>) => void
+type Mutator = (d: Draft<KsbDocument>) => void
 
-export interface FileInfo {
+interface FileInfo {
   handle: FileSystemFileHandle | null
   name: string | null
   /** 失っても困らない時点の文書（最後に保存・読み込み・新規作成したとき）。現在の文書と違えば未保存 */
   savedDoc: KsbDocument | null
 }
 
-export interface EditorState {
+interface EditorState {
   doc: KsbDocument
   assets: Record<string, Asset>
   past: KsbDocument[]
@@ -169,7 +169,8 @@ export const loadDocument = (doc: KsbDocument, assets: Record<string, Asset>, fi
   })
 }
 
-export const addAsset = (blob: Blob, id = crypto.randomUUID()): Asset => {
+export const addAsset = (blob: Blob): Asset => {
+  const id = crypto.randomUUID()
   const asset: Asset = { id, blob, url: URL.createObjectURL(blob) }
   set({ assets: { ...get().assets, [id]: asset } })
   return asset

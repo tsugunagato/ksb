@@ -160,17 +160,6 @@ const parseJsonText = (text: string) => {
   }
 }
 
-/** .ksb（ZIP）か JSON かは中身で見分ける。JSON は .ksb ではないので、ファイル名とハンドルは持たない */
-export const openBytes = async (bytes: Uint8Array, name: string, handle: FileSystemFileHandle | null) => {
-  try {
-    const zip = bytes[0] === 0x50 && bytes[1] === 0x4b
-    const parsed = zip ? await (await ksbFile()).decodeKsb(bytes) : await parseDocument(parseJsonText(new TextDecoder().decode(bytes)), currentAssets())
-    openParsed(parsed, zip ? { handle, name } : { handle: null, name: null }, baseName(name))
-  } catch (e) {
-    showToast(e instanceof KsbFormatError ? e.message : '開けませんでした')
-  }
-}
-
 /** #doc=<base64url> のリンクで開く。読んだらアドレスから消し、あとは普通の文書として自動保存する */
 export const openFromHash = async () => {
   const payload = /^#doc=(.+)/.exec(location.hash)?.[1]
@@ -184,9 +173,17 @@ export const openFromHash = async () => {
   }
 }
 
+/** .ksb（ZIP）か JSON かは中身で見分ける。JSON は .ksb ではないので、ファイル名とハンドルは持たない */
 export const openFile = async (file: File, handle: FileSystemFileHandle | null = null) => {
   if (!confirmDiscard()) return
-  await openBytes(new Uint8Array(await file.arrayBuffer()), file.name, handle)
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  try {
+    const zip = bytes[0] === 0x50 && bytes[1] === 0x4b
+    const parsed = zip ? await (await ksbFile()).decodeKsb(bytes) : await parseDocument(parseJsonText(new TextDecoder().decode(bytes)), currentAssets())
+    openParsed(parsed, zip ? { handle, name: file.name } : { handle: null, name: null }, baseName(file.name))
+  } catch (e) {
+    showToast(e instanceof KsbFormatError ? e.message : '開けませんでした')
+  }
 }
 
 export const openWithPicker = async () => {

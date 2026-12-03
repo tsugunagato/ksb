@@ -171,7 +171,7 @@ export const createSlide = (objects: SlideObject[] = []): Slide => ({
   notes: '',
 })
 
-export const cloneObject = (o: SlideObject, dx = 0, dy = 0): SlideObject => ({
+export const cloneObject = (o: SlideObject, dx: number, dy: number): SlideObject => ({
   ...structuredClone(o),
   id: uid(),
   x: o.x + dx,

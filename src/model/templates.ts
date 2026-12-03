@@ -38,7 +38,7 @@ const PROFILE = [
 /** シネスコの帯。目にやさしい、黒より少し明るい炭色 */
 const CINEMA_BAND = '#2F2E36'
 
-export interface Layout {
+interface Layout {
   id: string
   name: string
   make: () => Slide

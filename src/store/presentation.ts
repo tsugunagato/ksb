@@ -4,14 +4,12 @@ import { documentFontsReady } from '../lib/webFonts'
 const get = useEditor.getState
 const set = useEditor.setState
 
-const currentIndex = () => Math.max(0, get().doc.slides.findIndex((s) => s.id === get().slideId))
-
 /** 書体の読み込みを待つ上限。全画面や別ウィンドウは、クリックの直後でないと開けないため */
 const FONT_WAIT_MS = 1500
 
 export const startPresentation = async (mode: 'fullscreen' | 'presenter', fromStart = false) => {
   await Promise.race([documentFontsReady(get().doc), new Promise((r) => setTimeout(r, FONT_WAIT_MS))])
-  set({ presenting: mode, presentIndex: fromStart ? 0 : currentIndex(), editing: null })
+  set({ presenting: mode, presentIndex: fromStart ? 0 : Math.max(0, get().doc.slides.findIndex((s) => s.id === get().slideId)), editing: null })
 }
 
 export const stopPresentation = () => {
@@ -20,7 +18,7 @@ export const stopPresentation = () => {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
 }
 
-export const goTo = (index: number) => {
+const goTo = (index: number) => {
   const last = get().doc.slides.length - 1
   set({ presentIndex: Math.min(last, Math.max(0, index)) })
 }

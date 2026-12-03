@@ -221,8 +221,10 @@ export const parseDocument = async (input: unknown, known: RawAsset[] = []): Pro
       if (o.type === 'line' && (o.startBind || o.endBind)) {
         for (const key of ['startBind', 'endBind'] as const) {
           const b = o[key]
-          if (b && !byId.has(b.id)) warn(`line: ${key} の相手 ${b.id} がこのスライドにないため外しました`)
-          if (b && !byId.has(b.id)) delete o[key]
+          if (b && !byId.has(b.id)) {
+            warn(`line: ${key} の相手 ${b.id} がこのスライドにないため外しました`)
+            delete o[key]
+          }
         }
         const { p1, p2 } = resolveEnds(o, (id) => byId.get(id))
         Object.assign(o, lineBox(p1, p2))
