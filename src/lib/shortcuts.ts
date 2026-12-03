@@ -1,4 +1,4 @@
-import { currentSlide, redo, undo, useEditor, type Tool } from '../store/store'
+import { currentSlide, redo, TOOL_KEYS, undo, useEditor, type Tool } from '../store/store'
 import {
   addImageFiles, clearSelection, closeModal, copySelection, cutSelection, deleteSelection, duplicateSelection, goToSlide,
   groupSelection, moveLayer, nudge, pasteClipboard, pickImages, selectAll, setTool, startEditing, ungroupSelection,
@@ -8,9 +8,6 @@ import { exportPdf, startPresentation } from '../store/presentation'
 import { isEditable } from '../model/types'
 
 const get = useEditor.getState
-
-/** ツールを選ぶキー。ツールバーにも出す */
-export const TOOL_KEYS: Record<Tool, string> = { select: 'v', text: 't', rect: 'r', ellipse: 'o', line: 'l' }
 
 /** 矢印キーの向き。選択があれば動かし、なければ前後のスライドへ */
 const ARROWS = new Map<string, [number, number]>([['ArrowLeft', [-1, 0]], ['ArrowRight', [1, 0]], ['ArrowUp', [0, -1]], ['ArrowDown', [0, 1]]])

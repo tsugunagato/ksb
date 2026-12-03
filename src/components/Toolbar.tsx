@@ -1,8 +1,7 @@
-import { useEditor, type Tool } from '../store/store'
+import { TOOL_KEYS, useEditor, type Tool } from '../store/store'
 import { insertChart, insertCode, insertTable, pickImages, setTool } from '../store/actions'
 import { Icon, type IconName } from './Icon'
 import { PillButton } from './PillButton'
-import { TOOL_KEYS } from '../lib/shortcuts'
 
 const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
   { tool: 'select', icon: 'cursor', label: '選択' },

@@ -295,8 +295,8 @@ button:disabled { cursor: default; opacity: .35; }
 .obj-code .hljs-title, .obj-code .hljs-section, .obj-code .hljs-selector-id, .obj-code .hljs-selector-class { color: var(--code-title); }
 .obj-code .hljs-built_in, .obj-code .hljs-name, .obj-code .hljs-deletion, .obj-code .hljs-variable.language_ { color: var(--code-builtIn); }
 .obj-code .hljs-type, .obj-code .hljs-params, .obj-code .hljs-meta { color: var(--code-type); }
-.code-light .code-input { caret-color: #6E56CF; }
-.code-light .code-input::selection { background: rgba(110, 86, 207, .22); }
+.code-light .code-input { caret-color: var(--code-keyword); }
+.code-light .code-input::selection { background: color-mix(in srgb, var(--code-keyword) 22%, transparent); }
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: 700; }
 

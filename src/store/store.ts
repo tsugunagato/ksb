@@ -5,6 +5,8 @@ import { sampleDocument } from '../model/templates'
 import { syncConnectors } from '../lib/connectors'
 
 export type Tool = 'select' | 'text' | 'rect' | 'ellipse' | 'line'
+/** ツールを選ぶキー。ツールバーにも出す */
+export const TOOL_KEYS: Record<Tool, string> = { select: 'v', text: 't', rect: 'r', ellipse: 'o', line: 'l' }
 export type DrawTool = Exclude<Tool, 'select'>
 type Mutator = (d: Draft<KsbDocument>) => void
 

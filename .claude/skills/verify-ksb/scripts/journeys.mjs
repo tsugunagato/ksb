@@ -978,7 +978,7 @@ export const JOURNEYS = {
   },
 
   'editor-keys': {
-    about: 'v / r / o pick tools and Esc returns to select; arrows nudge the selection by 1 (Shift 10); with nothing selected ↓ / ↑ change slides',
+    about: 'v / r / o pick tools and Esc returns to select; arrows nudge the selection by 1 (Shift 10); with nothing selected ← → ↑ ↓ change slides',
     async run({ page, expect }) {
       for (const [key, tool] of [['r', 'rect'], ['o', 'ellipse'], ['v', 'select'], ['l', 'line'], ['t', 'text']]) {
         await page.keyboard.press(key)
@@ -992,6 +992,8 @@ export const JOURNEYS = {
       expect((await at()).x === kicker.x + 1, 'ArrowRight nudges x by 1')
       await page.keyboard.press('Shift+ArrowRight')
       expect((await at()).x === kicker.x + 11, 'Shift+ArrowRight nudges x by 10')
+      await page.keyboard.press('ArrowLeft')
+      expect((await at()).x === kicker.x + 10, 'ArrowLeft nudges x by −1')
       await page.keyboard.press('ArrowDown')
       await page.keyboard.press('Shift+ArrowUp')
       expect((await at()).y === kicker.y - 9, 'ArrowDown +1 then Shift+ArrowUp −10')
@@ -1009,6 +1011,10 @@ export const JOURNEYS = {
       expect((await state(page)).slideId === s2, 'ArrowDown on the last slide stays')
       await page.keyboard.press('ArrowUp')
       expect((await state(page)).slideId === s1, 'ArrowUp moves back to slide 1')
+      await page.keyboard.press('ArrowRight')
+      expect((await state(page)).slideId === s2, 'ArrowRight with nothing selected moves to slide 2')
+      await page.keyboard.press('ArrowLeft')
+      expect((await state(page)).slideId === s1, 'ArrowLeft moves back to slide 1')
     },
   },
 }

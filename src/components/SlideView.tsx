@@ -35,7 +35,7 @@ const codeCss = (theme: CodeTheme): CSSProperties => {
 }
 
 /** 編集中の文字。中身は DOM に任せ、React には触らせない（入力中に書き戻されないように） */
-function EditableText({ id, initial, onResize }: { id: string; initial: string; onResize: () => void }) {
+function EditableText({ id, initial, onResize }: { id: string; initial: string; onResize?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const latest = useRef(initial)
   useLayoutEffect(() => {
@@ -57,7 +57,7 @@ function EditableText({ id, initial, onResize }: { id: string; initial: string; 
       onDoubleClick={(e) => e.stopPropagation()}
       onInput={() => {
         latest.current = ref.current!.innerText.replace(/\n$/, '')
-        onResize()
+        onResize?.()
       }}
       onKeyDown={(e) => {
         e.stopPropagation()
@@ -139,7 +139,7 @@ const ObjectView = memo(function ObjectView({ obj, asset, editing, interactive }
   }
 
   const content = editing ? (
-    <EditableText id={obj.id} initial={obj.text} onResize={measure} />
+    <EditableText id={obj.id} initial={obj.text} onResize={obj.type === 'text' ? measure : undefined} />
   ) : obj.text ? (
     obj.text
   ) : interactive && obj.type === 'text' ? (
