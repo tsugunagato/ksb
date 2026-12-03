@@ -1,5 +1,5 @@
 import type { LineObject, Rect, SlideObject } from '../model/types'
-import { SLIDE_H, SLIDE_W, lineBox, lineEnds } from '../model/types'
+import { lineBox, lineEnds } from '../model/types'
 import { createLine } from '../model/factory'
 import { snapMove, snapPoint, snapResize, type Edges, type Guide } from './snap'
 import { bindPoint, findBind, type BindHit, type Point } from './connectors'
@@ -10,7 +10,6 @@ import { bindPoint, findBind, type BindHit, type Point } from './connectors'
  */
 
 export const SNAP_PX = 6
-const frame = { w: SLIDE_W, h: SLIDE_H }
 
 /** free: ⌘ / Ctrl を押している（吸い付けない） */
 type Keys = { shift: boolean; free: boolean }
@@ -25,7 +24,7 @@ export const moveFrame = (box0: Rect, others: Rect[], dx: number, dy: number, ke
   if (lockY) dy = 0
   let guides: Guide[] = []
   if (!keys.free) {
-    const r = snapMove({ ...box0, x: box0.x + dx, y: box0.y + dy }, others, frame, SNAP_PX / scale)
+    const r = snapMove({ ...box0, x: box0.x + dx, y: box0.y + dy }, others, SNAP_PX / scale)
     if (!lockX) dx += r.dx
     if (!lockY) dy += r.dy
     guides = r.guides.filter((g) => !(lockX && g.axis === 'x') && !(lockY && g.axis === 'y'))
@@ -64,7 +63,7 @@ export const resizeFrame = (
     if (edges.left) r.x = r0.x + r0.w - r.w
     if (edges.top) r.y = r0.y + r0.h - r.h
   } else if (!keys.free) {
-    const s = snapResize(r, edges, others, frame, SNAP_PX / scale)
+    const s = snapResize(r, edges, others, SNAP_PX / scale)
     r = s.rect
     guides = s.guides
   }
@@ -92,7 +91,7 @@ export const placeEnd = (from: Point, raw: Point, objects: SlideObject[], exclud
   if (hit) return { point: hit.point, hit, guides: [] as Guide[] }
   if (keys.shift) return { point: snapAngle(from, raw), hit: null, guides: [] as Guide[] }
   if (keys.free) return { point: { x: Math.round(raw.x), y: Math.round(raw.y) }, hit: null, guides: [] as Guide[] }
-  const r = snapPoint(raw, objects.filter((o) => !exclude.has(o.id)), frame, SNAP_PX / scale)
+  const r = snapPoint(raw, objects.filter((o) => !exclude.has(o.id)), SNAP_PX / scale)
   return { point: { x: Math.round(r.x), y: Math.round(r.y) }, hit: null, guides: r.guides }
 }
 

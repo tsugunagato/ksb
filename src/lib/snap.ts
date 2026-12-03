@@ -1,4 +1,5 @@
 import type { Rect } from '../model/types'
+import { SLIDE_H, SLIDE_W } from '../model/types'
 
 /**
  * スナップの計算。
@@ -34,12 +35,17 @@ interface Span {
   t: number // 交差軸の長さ
 }
 
-interface Frame {
-  size: number
-  cross: number
-}
-
 const EPS = 0.5
+
+/** スライドの主軸の長さと交差軸の長さ */
+const frameOf = (axis: Axis) => (axis === 'x' ? { size: SLIDE_W, cross: SLIDE_H } : { size: SLIDE_H, cross: SLIDE_W })
+
+/** しきい値以内でいちばん近いずれ。同じ近さなら先に見つけたもの */
+const closest = (offsets: number[], th: number): number | null => {
+  let best: number | null = null
+  for (const off of offsets) if (Math.abs(off) <= th && (best === null || Math.abs(off) < Math.abs(best))) best = off
+  return best
+}
 
 const toSpan = (r: Rect, axis: Axis): Span =>
   axis === 'x' ? { a: r.x, s: r.w, b: r.y, t: r.h } : { a: r.y, s: r.h, b: r.x, t: r.w }
@@ -71,27 +77,24 @@ const pairGaps = (row: Span[]) => {
   return gaps
 }
 
-const bestOffset = (m: Span, others: Span[], frame: Frame, th: number): number | null => {
-  let best: number | null = null
-  const consider = (off: number) => {
-    if (Math.abs(off) <= th && (best === null || Math.abs(off) < Math.abs(best))) best = off
-  }
+const bestOffset = (m: Span, others: Span[], axis: Axis, th: number): number | null => {
+  const { size } = frameOf(axis)
   // 端・中央
-  const targets = [0, frame.size / 2, frame.size, ...others.flatMap(points)]
-  for (const t of targets) for (const p of points(m)) consider(t - p)
+  const targets = [0, size / 2, size, ...others.flatMap(points)]
+  const offsets = targets.flatMap((t) => points(m).map((p) => t - p))
 
   // 等間隔
   const row = others.filter((o) => crossOverlap(o, m))
   const { L, R } = neighbors(m, row, th)
   if (L && R) {
     const free = R.a - end(L) - m.s
-    if (free >= 0) consider(end(L) + free / 2 - m.a)
+    if (free >= 0) offsets.push(end(L) + free / 2 - m.a)
   }
   for (const g of pairGaps(row)) {
-    if (L) consider(end(L) + g.size - m.a)
-    if (R) consider(R.a - g.size - m.s - m.a)
+    if (L) offsets.push(end(L) + g.size - m.a)
+    if (R) offsets.push(R.a - g.size - m.s - m.a)
   }
-  return best
+  return closest(offsets, th)
 }
 
 const gapBetween = (p: Span, q: Span, axis: Axis): GapGuide => ({
@@ -103,7 +106,8 @@ const gapBetween = (p: Span, q: Span, axis: Axis): GapGuide => ({
 })
 
 /** 確定した位置で、実際に揃っている線と間隔を拾う */
-const guidesAt = (m: Span, others: Span[], frame: Frame, axis: Axis, withGaps: boolean): Guide[] => {
+const guidesAt = (m: Span, others: Span[], axis: Axis, withGaps: boolean): Guide[] => {
+  const frame = frameOf(axis)
   const lines = new Map<number, LineGuide>()
   const addLine = (pos: number, from: number, to: number) => {
     const key = Math.round(pos * 2) / 2
@@ -147,22 +151,15 @@ const guidesAt = (m: Span, others: Span[], frame: Frame, axis: Axis, withGaps: b
   return guides
 }
 
-export interface SnapFrame {
-  w: number
-  h: number
-}
-
-export const snapMove = (moving: Rect, others: Rect[], frame: SnapFrame, threshold: number) => {
-  const fx: Frame = { size: frame.w, cross: frame.h }
-  const fy: Frame = { size: frame.h, cross: frame.w }
+export const snapMove = (moving: Rect, others: Rect[], threshold: number) => {
   const ox = others.map((o) => toSpan(o, 'x'))
   const oy = others.map((o) => toSpan(o, 'y'))
-  const dx = bestOffset(toSpan(moving, 'x'), ox, fx, threshold) ?? 0
-  const dy = bestOffset(toSpan(moving, 'y'), oy, fy, threshold) ?? 0
+  const dx = bestOffset(toSpan(moving, 'x'), ox, 'x', threshold) ?? 0
+  const dy = bestOffset(toSpan(moving, 'y'), oy, 'y', threshold) ?? 0
   const final = { ...moving, x: moving.x + dx, y: moving.y + dy }
   const guides = [
-    ...guidesAt(toSpan(final, 'x'), ox, fx, 'x', true),
-    ...guidesAt(toSpan(final, 'y'), oy, fy, 'y', true),
+    ...guidesAt(toSpan(final, 'x'), ox, 'x', true),
+    ...guidesAt(toSpan(final, 'y'), oy, 'y', true),
   ]
   return { dx, dy, guides }
 }
@@ -175,17 +172,10 @@ export interface Edges {
 }
 
 /** リサイズ中は、動かしている辺だけを吸い付ける */
-export const snapResize = (rect: Rect, edges: Edges, others: Rect[], frame: SnapFrame, threshold: number) => {
-  const snapValue = (v: number, targets: number[]) => {
-    let best: number | null = null
-    for (const t of targets) {
-      const off = t - v
-      if (Math.abs(off) <= threshold && (best === null || Math.abs(off) < Math.abs(best))) best = off
-    }
-    return v + (best ?? 0)
-  }
-  const tx = [0, frame.w / 2, frame.w, ...others.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w])]
-  const ty = [0, frame.h / 2, frame.h, ...others.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h])]
+export const snapResize = (rect: Rect, edges: Edges, others: Rect[], threshold: number) => {
+  const snapValue = (v: number, targets: number[]) => v + (closest(targets.map((t) => t - v), threshold) ?? 0)
+  const tx = [0, SLIDE_W / 2, SLIDE_W, ...others.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w])]
+  const ty = [0, SLIDE_H / 2, SLIDE_H, ...others.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h])]
   let { x, y, w, h } = rect
   if (edges.left) {
     const nx = snapValue(x, tx)
@@ -207,14 +197,14 @@ export const snapResize = (rect: Rect, edges: Edges, others: Rect[], frame: Snap
     ...(edges.bottom ? [{ axis: 'y', v: y + h }] : []),
   ]
   const guides = [
-    ...guidesAt(toSpan(final, 'x'), others.map((o) => toSpan(o, 'x')), { size: frame.w, cross: frame.h }, 'x', false),
-    ...guidesAt(toSpan(final, 'y'), others.map((o) => toSpan(o, 'y')), { size: frame.h, cross: frame.w }, 'y', false),
+    ...guidesAt(toSpan(final, 'x'), others.map((o) => toSpan(o, 'x')), 'x', false),
+    ...guidesAt(toSpan(final, 'y'), others.map((o) => toSpan(o, 'y')), 'y', false),
   ].filter((g) => g.kind === 'line' && moved.some((m) => m.axis === g.axis && Math.abs(m.v - g.pos) < EPS))
   return { rect: final, guides }
 }
 
 /** 1点（線の端など）を、ほかのオブジェクトやスライドの端・中央に吸い付ける */
-export const snapPoint = (p: { x: number; y: number }, others: Rect[], frame: SnapFrame, threshold: number) => {
-  const { rect, guides } = snapResize({ x: p.x, y: p.y, w: 0, h: 0 }, { right: true, bottom: true }, others, frame, threshold)
+export const snapPoint = (p: { x: number; y: number }, others: Rect[], threshold: number) => {
+  const { rect, guides } = snapResize({ x: p.x, y: p.y, w: 0, h: 0 }, { right: true, bottom: true }, others, threshold)
   return { x: rect.x + rect.w, y: rect.y + rect.h, guides }
 }
