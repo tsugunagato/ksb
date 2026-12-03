@@ -9,7 +9,7 @@ A `.ksb` is a ZIP with `manifest.json`, `document.json`, and `assets/`. The docu
 - `open`: `開く` uses the picker where available, otherwise `<input type=file>`.
 - `new`: `新規作成` starts a blank one-slide document.
 - `discard-guard`: replacing a document with unsaved edits asks first. An untouched new, opened, or sample document does not ask.
-- `autosave`: the document plus its file name and handle are written to IndexedDB on change.
+- `autosave`: the document plus its file name and handle are written to IndexedDB 600 ms after the last change, or at once when the page is hidden or unloaded (`visibilitychange` → hidden, `pagehide`), so an edit made just before closing or reloading is kept.
 - `pptx-export`: `PowerPointに書き出し…` opens a dialog (role `dialog`, name `PowerPointに書き出し`) with two radios: `どのPCでも同じに見えるフォント` (`system`: Zen Kaku Gothic New and Inter become Yu Gothic, JetBrains Mono becomes Consolas) and `ksb と同じフォント` (`ksb`: the names stay). The first export offers `system`; afterwards the dialog offers the last choice (localStorage `ksb:pptx-fonts`). `書き出す` downloads `<title>.pptx` built by `src/lib/pptx.ts` (pptxgenjs, loaded on demand). Every object becomes a native, editable PowerPoint object: text and shapes as text boxes, lines with arrow or dot ends, tables, charts (bar, line, pie, doughnut), code blocks as one rounded box with colored runs, images as pictures. Backgrounds and notes come along. Groups are flattened, and line-to-shape attachments are dropped (positions stay). Exporting does not change the saved or dirty state.
 
 ## How to get to it (user POV)

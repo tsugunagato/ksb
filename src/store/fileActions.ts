@@ -181,26 +181,45 @@ export const restoreAutosave = async (): Promise<boolean> => {
   }
 }
 
+/** 編集の手が止まってから保存するまでの待ち時間 */
+const AUTOSAVE_DELAY = 600
+
 let timer: number | undefined
 let lastDoc: KsbDocument | null = null
 let lastFile: unknown = null
 
-export const startAutosave = () =>
+const writeAutosave = () => {
+  timer = undefined
+  const { doc, assets, file } = get()
+  const used = usedAssetIds(doc)
+  const data: AutosaveData = {
+    doc,
+    assets: toRaw(assets).filter((a) => used.has(a.id)),
+    fileName: file.name,
+    handle: file.handle,
+    savedToFile: file.savedDoc === doc,
+  }
+  idbSet(AUTOSAVE_KEY, data).catch(() => showToast('自動保存に失敗しました'))
+}
+
+/** 待っている保存があれば、待たずにすぐ書く */
+const flushAutosave = () => {
+  if (timer === undefined) return
+  window.clearTimeout(timer)
+  writeAutosave()
+}
+
+export const startAutosave = () => {
   useEditor.subscribe((s) => {
     if (s.doc === lastDoc && s.file === lastFile) return
     lastDoc = s.doc
     lastFile = s.file
     window.clearTimeout(timer)
-    timer = window.setTimeout(() => {
-      const { doc, assets, file } = get()
-      const used = usedAssetIds(doc)
-      const data: AutosaveData = {
-        doc,
-        assets: toRaw(assets).filter((a) => used.has(a.id)),
-        fileName: file.name,
-        handle: file.handle,
-        savedToFile: file.savedDoc === doc,
-      }
-      idbSet(AUTOSAVE_KEY, data).catch(() => showToast('自動保存に失敗しました'))
-    }, 600)
+    timer = window.setTimeout(writeAutosave, AUTOSAVE_DELAY)
   })
+  // タブを閉じる・再読み込みする・別のタブやアプリに移るときは、待ち時間の途中でもすぐ保存する。
+  // Chrome は pagehide で始めた IndexedDB の書き込みを捨てるので、間に合う beforeunload で書き始める
+  window.addEventListener('beforeunload', flushAutosave)
+  window.addEventListener('pagehide', flushAutosave)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushAutosave())
+}
