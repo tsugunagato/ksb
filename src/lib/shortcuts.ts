@@ -108,8 +108,4 @@ const onPaste = (e: ClipboardEvent) => {
 export const installShortcuts = () => {
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('paste', onPaste)
-  return () => {
-    window.removeEventListener('keydown', onKeyDown)
-    window.removeEventListener('paste', onPaste)
-  }
 }

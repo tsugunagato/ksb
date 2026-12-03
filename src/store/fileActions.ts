@@ -5,7 +5,7 @@ import { decodeDocLink, KsbFormatError, parseDocument, stringifyJson, toJson, us
 import { commit, isDirty, loadDocument, showToast, useEditor } from './store'
 import { pickFiles } from '../lib/pickFiles'
 import type { ImageInfo, PptxFonts } from '../lib/pptx'
-import { readImageSize } from './actions'
+import { addImageFiles, readImageSize } from './actions'
 import { loadLanguage } from '../lib/highlight'
 
 const get = useEditor.getState
@@ -184,6 +184,21 @@ export const openFile = async (file: File, handle: FileSystemFileHandle | null =
   } catch (e) {
     showToast(e instanceof KsbFormatError ? e.message : '開けませんでした')
   }
+}
+
+/** キャンバス以外に落とされたファイル：.ksb か .json なら開き、画像なら中央に置く */
+export const installFileDrop = () => {
+  window.addEventListener('dragover', (e) => {
+    if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
+  })
+  window.addEventListener('drop', (e) => {
+    const files = [...(e.dataTransfer?.files ?? [])]
+    if (!files.length) return
+    e.preventDefault()
+    const ksb = files.find((f) => /\.(ksb|json)$/i.test(f.name))
+    if (ksb) openFile(ksb)
+    else addImageFiles(files)
+  })
 }
 
 export const openWithPicker = async () => {
