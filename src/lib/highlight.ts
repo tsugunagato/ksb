@@ -45,7 +45,7 @@ export const loadLanguage = (id: string): Promise<void> => {
       hljs = core.default
       hljs.registerLanguage(id, def.default)
     })
-    // 読み込めなかった言語は覚えておかず、次に描くときに読み込み直す
+    // 読み込めなかった言語は覚えておかない。コードブロックを描き直すか、言語を選び直したときに読み込み直す
     p.catch(() => loading.delete(id))
     loading.set(id, p)
   }

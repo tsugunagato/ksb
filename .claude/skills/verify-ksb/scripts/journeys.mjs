@@ -1085,9 +1085,10 @@ export const JOURNEYS = {
       await page.locator('[data-grid="1,0"]').click()
       const cdp = await page.context().newCDPSession(page)
       await cdp.send('Input.imeSetComposition', { text: 'か', selectionStart: 1, selectionEnd: 1 })
-      const composing = page.evaluate(() => new Promise((r) => addEventListener('keydown', (e) => r(e.isComposing), { once: true, capture: true })))
+      // listen before pressing, so the keydown cannot arrive first
+      await page.evaluate(() => addEventListener('keydown', (e) => (window.__escComposing = e.isComposing), { once: true, capture: true }))
       await page.keyboard.press('Escape')
-      expect((await composing) === true, 'the Esc keydown arrives with isComposing')
+      expect((await page.evaluate(() => window.__escComposing)) === true, 'the Esc keydown arrives with isComposing')
       expect(await dialog.isVisible(), 'Esc during the composition keeps the dialog open')
       await cdp.send('Input.insertText', { text: 'か' })
       await page.keyboard.press('Escape')

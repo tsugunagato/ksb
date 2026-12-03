@@ -29,8 +29,8 @@ const slideBlocked = (s: ReturnType<typeof get>) => s.modal !== null || s.presen
 const onKeyDown = (e: KeyboardEvent) => {
   const s = get()
   if (slideBlocked(s)) {
-    // ダイアログは Esc で閉じるだけ（変換中の Esc は変換の取り消し）
-    if (s.modal && e.key === 'Escape' && !e.isComposing) closeModal()
+    // ダイアログは Esc で閉じるだけ（変換中の Esc は変換の取り消し。Safari は変換を確定した Esc を keyCode 229 で送る）
+    if (s.modal && e.key === 'Escape' && !e.isComposing && e.keyCode !== 229) closeModal()
     return
   }
   const mod = e.metaKey || e.ctrlKey

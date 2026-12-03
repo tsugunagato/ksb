@@ -18,7 +18,8 @@ const PORT = Number(process.env.KSB_VERIFY_PORT ?? 5199)
 const URL_BASE = `http://127.0.0.1:${PORT}/`
 const PID_FILE = join(RUN, 'vite.pid')
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const JOURNEY_LIMIT_MS = 120_000
+const sleep = (ms) =>new Promise((r) => setTimeout(r, ms))
 const alive = (pid) => {
   try {
     process.kill(pid, 0)
@@ -177,7 +178,10 @@ async function drive(name, headed) {
       let ok = true
       let error = ''
       try {
-        await journey.run(t)
+        // a journey that waits on something that never happens fails instead of stalling the run
+        let timer
+        const limit = new Promise((_, fail) => (timer = setTimeout(() => fail(new Error(`timed out after ${JOURNEY_LIMIT_MS / 1000}s`)), JOURNEY_LIMIT_MS)))
+        await Promise.race([journey.run(t), limit]).finally(() => clearTimeout(timer))
         if (errors.length) throw new Error(`console errors: ${errors.join(' | ')}`)
       } catch (e) {
         ok = false
