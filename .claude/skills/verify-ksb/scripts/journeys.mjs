@@ -1122,4 +1122,29 @@ export const JOURNEYS = {
     },
   },
 
+  'code-language-retry': {
+    about: 'a highlighting language that fails to download is tried again the next time it is picked, and the failure raises no page error',
+    // the aborted download itself is logged by Chrome; anything else (an unhandled rejection) still fails the journey
+    options: { allowErrors: [/^Failed to load resource: net::ERR_FAILED$/] },
+    async run({ page, expect, shot }) {
+      const python = /languages[_/]python\b/
+      let failed = 0
+      await page.route(python, (route) => (failed++, route.abort()))
+      await page.getByRole('button', { name: 'コードブロックを挿入', exact: true }).click()
+      await page.keyboard.type('\ndef f():\n    return 1')
+      await page.mouse.click(...(await toScreen(page, 60, 60)))
+      const code = objectsOf(await state(page)).find((o) => o.type === 'code')
+      await page.mouse.click(...(await toScreen(page, code.x + 40, code.y + 20)))
+      await page.locator('.ctx select').selectOption('python')
+      await page.waitForTimeout(500)
+      expect(failed > 0 && (await page.locator('.canvas .obj-code .hljs-keyword').count()) === 0, `offline: python failed to load (${failed} aborted) and the code shows uncolored`)
+      await page.unroute(python)
+      await page.locator('.ctx select').selectOption('javascript')
+      await page.locator('.ctx select').selectOption('python')
+      await page.locator('.canvas .obj-code .hljs-keyword').first().waitFor({ timeout: 3000 }).catch(() => {})
+      expect((await page.locator('.canvas .obj-code .hljs-keyword').count()) > 0, 'back online: picking python again downloads it and colors the keywords')
+      await shot('python')
+    },
+  },
+
 }

@@ -97,7 +97,7 @@ async function openBrowser(headed = false) {
 }
 
 /** Fresh context = fresh IndexedDB, so the app starts from its sample document. */
-export async function newPage(browser, { noFsAccess = false } = {}) {
+export async function newPage(browser, { noFsAccess = false, allowErrors = [] } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, acceptDownloads: true })
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: URL_BASE.slice(0, -1) })
   if (noFsAccess) {
@@ -108,7 +108,7 @@ export async function newPage(browser, { noFsAccess = false } = {}) {
   }
   const page = await context.newPage()
   const errors = []
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  page.on('console', (m) => m.type() === 'error' && !allowErrors.some((re) => re.test(m.text())) && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(String(e)))
   // Playwright silently dismisses dialogs; a journey that hits one should fail loudly instead.
   page.on('dialog', (d) => {
