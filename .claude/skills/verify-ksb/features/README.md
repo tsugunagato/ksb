@@ -4,7 +4,7 @@ One file per user-facing feature. Each says how a user reaches it, which journey
 
 | Feature | File | Journeys |
 | --- | --- | --- |
-| Moving, snapping, editing text, undo | [canvas-editing.md](canvas-editing.md) | `snapping`, `text-undo` |
+| Moving, snapping, editing text, undo, align, keys, zoom, dialogs | [canvas-editing.md](canvas-editing.md) | `snapping`, `text-undo`, `text-empty-esc`, `align`, `text-align`, `editor-keys`, `dialogs`, `zoom` |
 | Tables | [tables.md](tables.md) | `table` |
 | Charts | [charts.md](charts.md) | `chart` |
 | Lines and arrows attached to shapes | [connectors.md](connectors.md) | `connectors` |

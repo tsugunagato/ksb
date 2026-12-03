@@ -21,6 +21,12 @@ Objects on the 1920×1080 slide can be selected, dragged with smart guides, and 
 - **Free move.** The same journey ⌘-drags +150. Proof: the card's x is 850 exactly.
 - **Undo.** ⌘Z. Proof: x is 700 again.
 - **Text edit.** `drive text-undo` double-clicks the subtitle, types `検証テキスト`, and presses Esc. Proof: the stored text changed. ⌘Z restores the original and ⇧⌘Z reapplies it.
+- **Empty text box.** `drive text-empty-esc` clicks once with the text tool and presses Esc without typing. Proof: the new box is gone from the stored slide and editing ended; ⌘Z brings the empty box back.
+- **Align.** `drive align` shift-selects the sample's `KSB` label and subtitle, clicks 左右中央 then 左揃え, then aligns the label alone (左右中央, 下揃え). Proof: stored x/y equal the selection's (or, for one object, the slide's) center and edges.
+- **Text align.** `drive text-align` clicks 中央寄せ / 右寄せ on the subtitle and 下 / 上 on a freshly drawn rect. Proof: `style.align` and `style.vAlign` in the stored doc, and the pressed state of 中央寄せ.
+- **Keys.** `drive editor-keys` presses `r o v l t` (tool in the store), nudges the label with ← → ↑ ↓ (1, Shift 10), Esc with a draw tool (back to select, selection kept), Esc again (selection cleared), and ↓ / ↑ with nothing selected (slide changes, stops at the last).
+- **Dialogs block keys.** `drive dialogs` opens the chart data editor, the PowerPoint dialog and the template picker in turn with a chart selected, presses `r o Delete →`, then Esc. Proof: the document, tool and selection are unchanged, and Esc closes each dialog.
+- **Zoom.** `drive zoom` ⌘+wheels far in and out over the stage and clicks 拡大 / 縮小 at the limits. Proof: the zoom readout stops at `400%` and `10%`; 画面に合わせる restores the first readout.
 
 ## Gotchas
 

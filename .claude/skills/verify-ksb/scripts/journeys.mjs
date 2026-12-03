@@ -838,4 +838,177 @@ export const JOURNEYS = {
       expect((await state(page)).presenting === null, 'presentation ended')
     },
   },
+
+  'text-empty-esc': {
+    about: 'click with the text tool, press Esc without typing: the empty box is removed; ⌘Z brings it back',
+    async run({ page, expect, shot }) {
+      const before = objectsOf(await state(page)).length
+      await page.keyboard.press('t')
+      await clickAt(page, 1700, 950)
+      let st = await state(page)
+      const made = objectsOf(st).find((o) => o.id === st.editingId)
+      expect(made?.type === 'text' && made.text === '' && objectsOf(st).length === before + 1, `a click adds an empty text box in edit mode (${objectsOf(st).length} objects)`)
+      await page.keyboard.press('Escape')
+      st = await state(page)
+      expect(objectsOf(st).length === before && !objectsOf(st).some((o) => o.id === made.id) && st.editingId === null, 'Esc with no text removes the box and ends editing')
+      await page.keyboard.press(`${MOD}+z`)
+      st = await state(page)
+      const back = objectsOf(st).find((o) => o.id === made.id)
+      expect(back?.type === 'text' && back.text === '' && objectsOf(st).length === before + 1, '⌘Z restores the empty box')
+      await shot('restored')
+    },
+  },
+
+  dialogs: {
+    about: 'with the chart data editor, the PowerPoint dialog or the template picker open, tool keys and Delete do nothing; Esc closes it and keeps the document and selection',
+    async run({ page, expect, shot }) {
+      await page.getByRole('button', { name: 'グラフを挿入', exact: true }).click()
+      const dialogs = [
+        ['グラフのデータ', () => page.locator('.ctx').getByRole('button', { name: 'データを編集' }).click()],
+        ['PowerPointに書き出し', async () => (await openMenu(page, 'PowerPointに書き出し…')).click()],
+        ['テンプレート', () => page.getByTitle('スライドを追加').click()],
+      ]
+      for (const [name, open] of dialogs) {
+        const before = await state(page)
+        expect(before.selection.length === 1 && before.tool === 'select', `${name}: the chart is selected before opening (${before.selection})`)
+        await open()
+        const dialog = page.getByRole('dialog', { name, exact: true })
+        await dialog.waitFor()
+        await shot(`open-${name}`)
+        for (const key of ['r', 'o', 'Delete', 'ArrowRight']) await page.keyboard.press(key)
+        let st = await state(page)
+        expect(canon(st.doc) === canon(before.doc) && st.tool === 'select' && st.selection.join() === before.selection.join(), `${name}: r, o, Delete and → change nothing (tool ${st.tool})`)
+        await page.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'detached' })
+        st = await state(page)
+        expect(canon(st.doc) === canon(before.doc) && st.selection.join() === before.selection.join() && st.slideId === before.slideId, `${name}: Esc closes it, document and selection unchanged`)
+      }
+    },
+  },
+
+  align: {
+    about: 'align two objects to each other (左右中央, then 左揃え) and one object to the slide (左右中央, 下揃え)',
+    async run({ page, expect, shot }) {
+      const objs = objectsOf(await state(page))
+      const kicker = objs.find((o) => o.text === 'KSB')
+      const sub = objs.find((o) => o.text === 'ダブルクリックで文字を編集できます')
+      await clickAt(page, kicker.x + 40, kicker.y + 20)
+      await page.keyboard.down('Shift')
+      await clickAt(page, sub.x + 40, sub.y + 30)
+      await page.keyboard.up('Shift')
+      expect((await state(page)).selection.length === 2, 'two objects selected')
+      const ctx = page.locator('.ctx')
+      const get = async () => {
+        const o = objectsOf(await state(page))
+        return [o.find((x) => x.id === kicker.id), o.find((x) => x.id === sub.id)]
+      }
+      const left = Math.min(kicker.x, sub.x)
+      const right = Math.max(kicker.x + kicker.w, sub.x + sub.w)
+      await ctx.getByRole('button', { name: '左右中央', exact: true }).click()
+      let [k, s] = await get()
+      const mid = (left + right) / 2
+      expect(k.x === Math.round(mid - kicker.w / 2) && s.x === Math.round(mid - sub.w / 2) && k.y === kicker.y && s.y === sub.y, `左右中央 centers both on the selection (${k.x}, ${s.x})`)
+      await ctx.getByRole('button', { name: '左揃え', exact: true }).click()
+      ;[k, s] = await get()
+      expect(k.x === left && s.x === left, `左揃え puts both at x=${left} (${k.x}, ${s.x})`)
+      await shot('two')
+
+      await page.keyboard.press('Escape')
+      await clickAt(page, k.x + 40, k.y + 20)
+      expect((await state(page)).selection.join() === kicker.id, 'one object selected')
+      await ctx.getByRole('button', { name: '左右中央', exact: true }).click()
+      await ctx.getByRole('button', { name: '下揃え', exact: true }).click()
+      ;[k] = await get()
+      expect(k.x === Math.round(960 - k.w / 2) && k.y === 1080 - k.h, `one object aligns to the slide (${k.x},${k.y} ${k.w}×${k.h})`)
+      await shot('one')
+    },
+  },
+
+  zoom: {
+    about: '⌘+wheel far in and far out stops at 400% and 10%; the zoom buttons stop there too; fit returns to the window',
+    async run({ page, expect }) {
+      const value = () => page.locator('.zoom-value').textContent()
+      const fit = await value()
+      const wheel = async (dy) => {
+        // the middle of the window stays over the stage at any zoom (the slide itself may be scrolled away)
+        const { width, height } = page.viewportSize()
+        await page.mouse.move(width / 2, height / 2)
+        await page.keyboard.down(MOD)
+        for (let i = 0; i < 12; i++) await page.mouse.wheel(0, dy)
+        await page.keyboard.up(MOD)
+      }
+      await wheel(-400)
+      expect((await value()) === '400%', `wheel in stops at 400% (${await value()})`)
+      await page.getByTitle('拡大', { exact: true }).click()
+      expect((await value()) === '400%', '拡大 at the limit stays at 400%')
+      await wheel(400)
+      expect((await value()) === '10%', `wheel out stops at 10% (${await value()})`)
+      await page.getByTitle('縮小', { exact: true }).click()
+      expect((await value()) === '10%', '縮小 at the limit stays at 10%')
+      await page.getByTitle('画面に合わせる').click()
+      expect((await value()) === fit, `fit returns to ${fit}`)
+    },
+  },
+
+  'text-align': {
+    about: 'the 文字 section: 中央寄せ / 右寄せ set a text box\'s align; 下 / 上 set a shape\'s vertical position',
+    async run({ page, expect, shot }) {
+      const sub = objectsOf(await state(page)).find((o) => o.text === 'ダブルクリックで文字を編集できます')
+      await clickAt(page, sub.x + 40, sub.y + 30)
+      const ctx = page.locator('.ctx')
+      const styleOf = async (id) => objectsOf(await state(page)).find((o) => o.id === id).style
+      expect(!(await ctx.getByRole('button', { name: '下', exact: true }).count()), 'no vertical buttons for a text box')
+      await ctx.getByRole('button', { name: '中央寄せ', exact: true }).click()
+      expect((await styleOf(sub.id)).align === 'center', '中央寄せ → align center')
+      expect((await ctx.getByRole('button', { name: '中央寄せ', exact: true }).getAttribute('aria-pressed')) === 'true', '中央寄せ shows pressed')
+      await ctx.getByRole('button', { name: '右寄せ', exact: true }).click()
+      expect((await styleOf(sub.id)).align === 'right', '右寄せ → align right')
+
+      await page.keyboard.press('r')
+      await drag(page, [1500, 860], [1800, 1040])
+      const rect = objectsOf(await state(page)).find((o) => o.type === 'rect' && o.x === 1500)
+      expect(!!rect && (await state(page)).selection.join() === rect.id, 'a new rect is drawn and selected')
+      await ctx.getByRole('button', { name: '下', exact: true }).click()
+      expect((await styleOf(rect.id)).vAlign === 'bottom', '下 → vAlign bottom')
+      await ctx.getByRole('button', { name: '上', exact: true }).click()
+      let st = await styleOf(rect.id)
+      expect(st.vAlign === 'top' && st.align === 'center', `上 → vAlign top, align untouched (${st.align})`)
+      await shot('styled')
+    },
+  },
+
+  'editor-keys': {
+    about: 'v / r / o pick tools and Esc returns to select; arrows nudge the selection by 1 (Shift 10); with nothing selected ↓ / ↑ change slides',
+    async run({ page, expect }) {
+      for (const [key, tool] of [['r', 'rect'], ['o', 'ellipse'], ['v', 'select'], ['l', 'line'], ['t', 'text']]) {
+        await page.keyboard.press(key)
+        expect((await state(page)).tool === tool, `${key} → ${tool}`)
+      }
+      await page.keyboard.press('v')
+      const kicker = objectsOf(await state(page)).find((o) => o.text === 'KSB')
+      await clickAt(page, kicker.x + 40, kicker.y + 20)
+      const at = async () => objectsOf(await state(page)).find((o) => o.id === kicker.id)
+      await page.keyboard.press('ArrowRight')
+      expect((await at()).x === kicker.x + 1, 'ArrowRight nudges x by 1')
+      await page.keyboard.press('Shift+ArrowRight')
+      expect((await at()).x === kicker.x + 11, 'Shift+ArrowRight nudges x by 10')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Shift+ArrowUp')
+      expect((await at()).y === kicker.y - 9, 'ArrowDown +1 then Shift+ArrowUp −10')
+      await page.keyboard.press('r')
+      await page.keyboard.press('Escape')
+      let st = await state(page)
+      expect(st.tool === 'select' && st.selection.join() === kicker.id, 'Esc with a draw tool returns to select and keeps the selection')
+      await page.keyboard.press('Escape')
+      st = await state(page)
+      expect(st.selection.length === 0, 'second Esc clears the selection')
+      const [s1, s2] = st.doc.slides.map((s) => s.id)
+      await page.keyboard.press('ArrowDown')
+      expect((await state(page)).slideId === s2, 'ArrowDown with nothing selected moves to slide 2')
+      await page.keyboard.press('ArrowDown')
+      expect((await state(page)).slideId === s2, 'ArrowDown on the last slide stays')
+      await page.keyboard.press('ArrowUp')
+      expect((await state(page)).slideId === s1, 'ArrowUp moves back to slide 1')
+    },
+  },
 }
