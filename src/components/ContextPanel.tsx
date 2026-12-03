@@ -12,7 +12,7 @@ import { boundsOf } from '../lib/geometry'
 import { currentSlide, useEditor } from '../store/store'
 import {
   addTableCol, addTableRow, align, deleteSelection, deleteSlide, distribute, duplicateSelection, duplicateSlide,
-  groupSelection, moveLayer, removeTableCol, removeTableRow, setNumberHidden, setSlideNumbers, ungroupSelection, updateOne, updateSelected,
+  groupSelection, moveLayer, removeTableCol, removeTableRow, setSlideNumbers, ungroupSelection, updateOne, updateSelected,
   updateSlide, type AlignKind,
 } from '../store/actions'
 import { Icon, type IconName } from './Icon'
@@ -435,7 +435,7 @@ function SlidePanel() {
       </Section>
       <Section title="スライド番号">
         <Toggle label="すべてのスライドに付ける" on={slideNumbers} onChange={setSlideNumbers} />
-        {slideNumbers && <Toggle label="このスライドでは隠す" on={slide.hideNumber} onChange={setNumberHidden} />}
+        {slideNumbers && <Toggle label="このスライドでは隠す" on={slide.hideNumber} onChange={(v) => updateSlide((s) => { s.hideNumber = v })} />}
       </Section>
       <Section title="発表者ノート">
         {/* スライドか、元に戻すなどでノートが変わったら作り直す（前のスライドのノートを一瞬でも見せない） */}

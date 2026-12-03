@@ -16,7 +16,7 @@
 // the element kind (sp / line sp / table graphicFrame / chart graphicFrame / pic), position and size (EMU, ±1 px),
 // visible text, italic and strikethrough of text runs, table cells and cell fills, chart series, that every chart's embedded workbook has a
 // well-formed table range (pptxgenjs 4.0.1 writes ref="A1:C5'", which makes Keynote drop the chart), the slide-number
-// placeholder (present, bottom-right, exactly when the document turns slide numbers on), and the typeface of every
+// placeholder (present, bottom-right, exactly when the document turns slide numbers on and the slide does not hide its own), and the typeface of every
 // text-bearing element (with --fonts=system, no typeface outside Yu Gothic / Yu Mincho / Consolas may appear anywhere).
 // Prints a per-slide summary and exits 1 on any mismatch.
 import { registerHooks } from 'node:module'
