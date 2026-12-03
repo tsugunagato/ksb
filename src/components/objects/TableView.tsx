@@ -3,13 +3,14 @@ import { findObject, type TableObject } from '../../model/types'
 import { useEditor } from '../../store/store'
 import { moveCell, setCell } from '../../store/editing'
 import { addTableRow } from '../../store/actions'
+import { focusAll } from '../../lib/focus'
 
 interface CellEditorProps {
   id: string
   row: number
   col: number
   initial: string
-  onResize?: () => void
+  onResize: () => void
 }
 
 /** 編集中のセル。Tab で右へ、Enter で下へ、Esc で終了 */
@@ -20,12 +21,7 @@ function CellEditor({ id, row, col, initial, onResize }: CellEditorProps) {
   useLayoutEffect(() => {
     const el = ref.current!
     el.textContent = initial
-    el.focus()
-    const range = document.createRange()
-    range.selectNodeContents(el)
-    const sel = window.getSelection()
-    sel?.removeAllRanges()
-    sel?.addRange(range)
+    focusAll(el)
     // ほかのセルへ移ったときや編集を終えたときに確定する
     return () => setCell(id, row, col, latest.current)
   }, [])
@@ -38,7 +34,7 @@ function CellEditor({ id, row, col, initial, onResize }: CellEditorProps) {
   return (
     <div
       ref={ref}
-      className="editable cell-editor"
+      className="editable"
       contentEditable="plaintext-only"
       suppressContentEditableWarning
       spellCheck={false}
@@ -46,7 +42,7 @@ function CellEditor({ id, row, col, initial, onResize }: CellEditorProps) {
       onDoubleClick={(e) => e.stopPropagation()}
       onInput={() => {
         latest.current = ref.current!.innerText.replace(/\n$/, '')
-        onResize?.()
+        onResize()
       }}
       onBlur={() => setCell(id, row, col, latest.current)}
       onKeyDown={(e) => {
@@ -83,7 +79,7 @@ function CellEditor({ id, row, col, initial, onResize }: CellEditorProps) {
 interface Props {
   obj: TableObject
   editing: boolean
-  onResize?: () => void
+  onResize: () => void
 }
 
 export function TableView({ obj, editing, onResize }: Props) {

@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { PptxFonts } from '../lib/pptx'
 import { useEditor } from '../store/store'
 import { exportPptx } from '../store/fileActions'
+import { closeModal } from '../store/actions'
 import { Icon } from './Icon'
+import { focusOnMount } from '../lib/focus'
 
 const KEY = 'ksb:pptx-fonts'
 
@@ -28,16 +30,8 @@ const remembered = (): PptxFonts => {
   }
 }
 
-const close = () => useEditor.setState({ pptxDialog: false })
-
 function Dialog() {
   const [fonts, setFonts] = useState(remembered)
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
 
   const run = () => {
     try {
@@ -45,16 +39,16 @@ function Dialog() {
     } catch {
       // 覚えられなくても書き出しはできる
     }
-    close()
+    closeModal()
     exportPptx(fonts)
   }
 
   return (
-    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+    <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && closeModal()}>
       <div className="modal pptx-dialog" role="dialog" aria-label="PowerPointに書き出し">
         <header>
           <b>PowerPointに書き出し</b>
-          <button className="ibtn" onClick={close} title="閉じる（Esc）">
+          <button className="ibtn" onClick={closeModal} title="閉じる（Esc）">
             <Icon name="close" size={16} />
           </button>
         </header>
@@ -77,10 +71,10 @@ function Dialog() {
           ))}
         </div>
         <footer>
-          <button className="btn" onClick={close}>
+          <button className="btn" onClick={closeModal}>
             キャンセル
           </button>
-          <button className="btn primary" onClick={run} autoFocus>
+          <button className="btn primary" onClick={run} ref={focusOnMount}>
             書き出す
           </button>
         </footer>
@@ -91,6 +85,6 @@ function Dialog() {
 
 /** PowerPoint に書き出す前に、フォントの扱いを選ぶ */
 export function PptxExportDialog() {
-  const open = useEditor((s) => s.pptxDialog)
+  const open = useEditor((s) => s.modal?.kind === 'pptx')
   return open ? <Dialog /> : null
 }

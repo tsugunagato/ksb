@@ -94,7 +94,7 @@ Not covered:
 
 | Covered code | What the check relies on |
 | --- | --- |
-| `src/lib/connectors.ts`: `syncConnectors`, `resolveEnds`, `bindPoint`, `facingSide`, `anchorPoint`, `findBind`, `canBind` | all logic under test |
+| `src/lib/connectors.ts`: `syncConnectors`, `resolveEnds`, `bindPoint`, `facingSide`, `anchorPoint`, `findBind` | all logic under test |
 | `src/store/store.ts`: `apply`, `commit`, `patchSilently`, `beginTx` / `liveTx` / `endTx`, `noteMoved`, `undo`, `redo`, `loadDocument` | every edit funnels through `apply`; drags record moved objects in `txMoved` |
 | `src/store/actions.ts`: `addObjects`, `updateObjects` / `updateSelected`, `deleteSelection`, `cloneAll`, `duplicateSelection`, `copySelection` / `cutSelection` / `pasteClipboard`, `nudge`, `align`, `distribute`, `groupSelection` / `ungroupSelection`, `moveLayer`, `select`, `expandGroup` | called directly |
 | `src/lib/snap.ts`: `snapMove`, `snapResize`, `snapPoint` | called through `src/lib/gestures.ts` |
@@ -102,7 +102,7 @@ Not covered:
 | `src/components/Stage.tsx`: the per-frame loops of `startMove`, `startResize`, `startEndpoint`, `startLine` (start-of-drag reads, `beginTx` / `liveTx` mutator / `endTx`) | **mirrored** in `check/property.mjs`; re-copy when these change |
 | `src/components/ContextPanel.tsx`: `moveTo` (X field), W field; `src/components/SlideView.tsx`: `setHeight` | **mirrored** |
 
-**Sync commit: `3f9d189`.** The check was last confirmed to describe the code above at this commit. When any covered file changed after it (`git diff --stat 3f9d189 -- <files>`), reread the change, update the mirrors or property if needed, run the full check and all mutants, and only then move this commit forward.
+**Sync commit: `231972d`.** The check was last confirmed to describe the code above at this commit. When any covered file changed after it (`git diff --stat 231972d -- <files>`), reread the change, update the mirrors or property if needed, run the full check and all mutants, and only then move this commit forward.
 
 ## Findings so far
 

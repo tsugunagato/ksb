@@ -5,14 +5,20 @@
 
 export type FontKind = 'gothic' | 'rounded' | 'mincho' | 'display' | 'latin' | 'mono'
 
-/** 種類ごとの見出しと、PowerPoint に「どのPCでも同じに見えるフォント」で書き出すときの書体 */
-export const FONT_KINDS: Record<FontKind, { label: string; system: string; generic: string }> = {
-  gothic: { label: 'ゴシック', system: 'Yu Gothic', generic: 'sans-serif' },
-  rounded: { label: '丸ゴシック', system: 'Yu Gothic', generic: 'sans-serif' },
-  mincho: { label: '明朝', system: 'Yu Mincho', generic: 'serif' },
-  display: { label: 'デザイン', system: 'Yu Gothic', generic: 'sans-serif' },
-  latin: { label: '欧文', system: 'Yu Gothic', generic: 'sans-serif' },
-  mono: { label: '等幅', system: 'Consolas', generic: 'monospace' },
+const SANS = 'sans-serif, "Hiragino Sans", "Yu Gothic"'
+
+/**
+ * 種類ごとの見出しと、PowerPoint に「どのPCでも同じに見えるフォント」で書き出すときの書体。
+ * fallback は書体が届く前・届かないときに使う。日本語の字は OS の日本語書体を名指しで描く
+ * （名指しがないと、ブラウザが字ごとに代わりの書体を探し、最初の描画が数十ms遅れる）
+ */
+export const FONT_KINDS: Record<FontKind, { label: string; system: string; fallback: string }> = {
+  gothic: { label: 'ゴシック', system: 'Yu Gothic', fallback: SANS },
+  rounded: { label: '丸ゴシック', system: 'Yu Gothic', fallback: SANS },
+  mincho: { label: '明朝', system: 'Yu Mincho', fallback: 'serif, "Hiragino Mincho ProN", "Yu Mincho"' },
+  display: { label: 'デザイン', system: 'Yu Gothic', fallback: SANS },
+  latin: { label: '欧文', system: 'Yu Gothic', fallback: SANS },
+  mono: { label: '等幅', system: 'Consolas', fallback: 'monospace, "Hiragino Sans", "Yu Gothic"' },
 }
 
 interface FontDef {
@@ -41,7 +47,7 @@ export const FONTS = [
 ] as const satisfies readonly FontDef[]
 
 export type FontFamily = (typeof FONTS)[number]['family']
-export type Font = (typeof FONTS)[number]
+type Font = (typeof FONTS)[number]
 
 const BY_FAMILY = new Map<string, Font>(FONTS.map((f) => [f.family, f]))
 
@@ -50,8 +56,6 @@ export const DEFAULT_FONT: FontFamily = 'Zen Kaku Gothic New'
 export const NUMBER_FONT: FontFamily = 'Inter'
 /** コードブロックの書体 */
 export const CODE_FONT: FontFamily = 'JetBrains Mono'
-/** index.html が画面の文字のために最初から読み込んでいる書体 */
-export const PRELOADED_FONTS: readonly FontFamily[] = ['Zen Kaku Gothic New', 'Inter', 'JetBrains Mono']
 
 export const fontOf = (family: FontFamily): Font => BY_FAMILY.get(family)!
 
@@ -59,16 +63,16 @@ export const fontOf = (family: FontFamily): Font => BY_FAMILY.get(family)!
 export const fontCss = (family: FontFamily) => {
   const f = fontOf(family)
   const ja = f.kind === 'latin' || f.kind === 'mono' ? `, "${DEFAULT_FONT}"` : ''
-  return `"${f.family}"${ja}, ${FONT_KINDS[f.kind].generic}`
+  return `"${f.family}"${ja}, ${FONT_KINDS[f.kind].fallback}`
 }
 
 /**
- * 保存されていた font-family を書体名にする。読み込むときに一度だけ通す。
+ * 保存されていた font-family を書体名にする。読み込むときに一度だけ通す。知らない書体なら undefined。
  * 以前の文書は CSS の並び（'"Zen Kaku Gothic New", "Inter", sans-serif'）を持っていたので、先頭の書体で決める。
  */
-export const parseFontFamily = (raw: unknown): FontFamily => {
+export const parseFontFamily = (raw: unknown): FontFamily | undefined => {
   const first = typeof raw === 'string' ? raw.split(',')[0].trim().replace(/^["']|["']$/g, '') : ''
-  return BY_FAMILY.get(first)?.family ?? DEFAULT_FONT
+  return BY_FAMILY.get(first)?.family
 }
 
 /** Google Fonts の css2 の family 指定（例 'Zen+Kaku+Gothic+New:wght@400;500;700;900'） */

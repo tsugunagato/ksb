@@ -1,21 +1,23 @@
 import { create } from 'zustand'
 import { produce, type Draft } from 'immer'
 import type { Asset, KsbDocument, Slide } from '../model/types'
-import { sampleDocument } from '../model/factory'
+import { sampleDocument } from '../model/templates'
 import { syncConnectors } from '../lib/connectors'
 
 export type Tool = 'select' | 'text' | 'rect' | 'ellipse' | 'line'
+/** ツールを選ぶキー。ツールバーにも出す */
+export const TOOL_KEYS: Record<Tool, string> = { select: 'v', text: 't', rect: 'r', ellipse: 'o', line: 'l' }
 export type DrawTool = Exclude<Tool, 'select'>
-export type Mutator = (d: Draft<KsbDocument>) => void
+type Mutator = (d: Draft<KsbDocument>) => void
 
-export interface FileInfo {
+interface FileInfo {
   handle: FileSystemFileHandle | null
   name: string | null
   /** 失っても困らない時点の文書（最後に保存・読み込み・新規作成したとき）。現在の文書と違えば未保存 */
   savedDoc: KsbDocument | null
 }
 
-export interface EditorState {
+interface EditorState {
   doc: KsbDocument
   assets: Record<string, Asset>
   past: KsbDocument[]
@@ -25,12 +27,8 @@ export interface EditorState {
   tool: Tool
   /** 中身を編集中のオブジェクト。表なら編集中のセル [行, 列] も持つ */
   editing: { id: string; cell: [number, number] | null } | null
-  /** データを編集中のグラフ */
-  dataEditorId: string | null
-  /** レイアウトを選ぶ画面を開いているか */
-  layoutPicker: boolean
-  /** PowerPoint への書き出しで、フォントを選ぶ画面を開いているか */
-  pptxDialog: boolean
+  /** 開いているダイアログ。テンプレートの一覧、PowerPoint の書き出しのフォント選び、グラフのデータの編集 */
+  modal: { kind: 'layouts' } | { kind: 'pptx' } | { kind: 'chart'; id: string } | null
   file: FileInfo
   presenting: null | 'fullscreen' | 'presenter'
   presentIndex: number
@@ -41,6 +39,9 @@ export interface EditorState {
   fitScale: number
   printing: boolean
 }
+
+/** 表示倍率の下限と上限 */
+export const clampZoom = (z: number) => Math.min(4, Math.max(0.1, z))
 
 const HISTORY_LIMIT = 200
 const initialDoc = sampleDocument()
@@ -54,9 +55,7 @@ export const useEditor = create<EditorState>(() => ({
   selection: [],
   tool: 'select',
   editing: null,
-  dataEditorId: null,
-  layoutPicker: false,
-  pptxDialog: false,
+  modal: null,
   file: { handle: null, name: null, savedDoc: initialDoc },
   presenting: null,
   presentIndex: 0,
@@ -81,7 +80,7 @@ const reconcile = (doc: KsbDocument): Partial<EditorState> => {
     slideId: slide.id,
     selection: s.selection.filter((id) => ids.has(id)),
     editing: s.editing && ids.has(s.editing.id) ? s.editing : null,
-    dataEditorId: s.dataEditorId && ids.has(s.dataEditorId) ? s.dataEditorId : null,
+    modal: s.modal?.kind === 'chart' && !ids.has(s.modal.id) ? null : s.modal,
   }
 }
 
@@ -164,14 +163,14 @@ export const loadDocument = (doc: KsbDocument, assets: Record<string, Asset>, fi
     slideId: doc.slides[0].id,
     selection: [],
     editing: null,
-    dataEditorId: null,
+    modal: get().modal?.kind === 'chart' ? null : get().modal,
     tool: 'select',
   })
 }
 
-export const addAsset = (bytes: Uint8Array, mime: string, id = crypto.randomUUID()): Asset => {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }))
-  const asset: Asset = { id, mime, bytes, url }
+export const addAsset = (blob: Blob): Asset => {
+  const id = crypto.randomUUID()
+  const asset: Asset = { id, blob, url: URL.createObjectURL(blob) }
   set({ assets: { ...get().assets, [id]: asset } })
   return asset
 }

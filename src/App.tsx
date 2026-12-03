@@ -1,8 +1,4 @@
-import { useEffect } from 'react'
 import { useEditor } from './store/store'
-import { openFile } from './store/fileActions'
-import { addImageFiles } from './store/actions'
-import { installShortcuts } from './lib/shortcuts'
 import { Stage } from './components/Stage'
 import { TopBar } from './components/TopBar'
 import { Toolbar } from './components/Toolbar'
@@ -13,33 +9,9 @@ import { ChartDataEditor } from './components/ChartDataEditor'
 import { LayoutPicker } from './components/LayoutPicker'
 import { PptxExportDialog } from './components/PptxExportDialog'
 
-/** キャンバス以外に落とされたファイル：.ksb なら開き、画像なら中央に置く */
-const useFileDrop = () =>
-  useEffect(() => {
-    const over = (e: DragEvent) => {
-      if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
-    }
-    const drop = (e: DragEvent) => {
-      const files = [...(e.dataTransfer?.files ?? [])]
-      if (!files.length) return
-      e.preventDefault()
-      const ksb = files.find((f) => f.name.toLowerCase().endsWith('.ksb'))
-      if (ksb) openFile(ksb)
-      else addImageFiles(files)
-    }
-    window.addEventListener('dragover', over)
-    window.addEventListener('drop', drop)
-    return () => {
-      window.removeEventListener('dragover', over)
-      window.removeEventListener('drop', drop)
-    }
-  }, [])
-
 export function App() {
   const presenting = useEditor((s) => s.presenting)
   const printing = useEditor((s) => s.printing)
-  useEffect(installShortcuts, [])
-  useFileDrop()
 
   return (
     <div className="app">

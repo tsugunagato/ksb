@@ -7,12 +7,11 @@ interface FilePickerAcceptType {
 interface FilePickerOptions {
   types?: FilePickerAcceptType[]
   suggestedName?: string
-  excludeAcceptAllOption?: boolean
 }
 
 interface Window {
   showSaveFilePicker(options?: FilePickerOptions): Promise<FileSystemFileHandle>
-  showOpenFilePicker(options?: FilePickerOptions & { multiple?: boolean }): Promise<FileSystemFileHandle[]>
+  showOpenFilePicker(options?: FilePickerOptions): Promise<FileSystemFileHandle[]>
 }
 
 interface FileSystemHandle {

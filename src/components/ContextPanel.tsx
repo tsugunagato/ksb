@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Draft } from 'immer'
 import type {
   ChartKind, ChartObject, CodeObject, ImageObject, LineEnd, LineObject, SlideObject, TableObject, TextAlign, TextStyle, VAlign,
 } from '../model/types'
-import { hasStyle, isAutoHeight, isShape, isPieKind } from '../model/types'
+import { TEXT_ALIGNS, V_ALIGNS, hasStyle, isAutoHeight, isShape, isPieKind } from '../model/types'
 import { SWATCHES } from '../model/factory'
 import { FONT_KINDS, FONTS, fontCss, type FontFamily, type FontKind } from '../model/fonts'
 import { loadFontPreviews } from '../lib/webFonts'
@@ -41,27 +41,28 @@ function NumberField({ label, value, onCommit, disabled, step = 1 }: { label: st
   // step の桁に丸める（0.1 なら小数1桁）
   const digits = step < 1 ? String(step).split('.')[1].length : 0
   const snap = (v: number) => Number((Math.round(v / step) * step).toFixed(digits))
-  const [text, setText] = useState(String(snap(value)))
-  useEffect(() => setText(String(snap(value))), [value])
+  // 打ちかけの文字。確定したら捨てて、保存された値（丸めや下限を通った値）を見せる
+  const [draft, setDraft] = useState<string | null>(null)
   const commit = (v: string) => {
     const n = Number(v)
     if (Number.isFinite(n) && snap(n) !== snap(value)) onCommit(snap(n))
-    else setText(String(snap(value)))
+    setDraft(null)
   }
   return (
     <label className={`num${disabled ? ' is-disabled' : ''}`}>
       <span>{label}</span>
       <input
-        value={text}
+        value={draft ?? String(snap(value))}
         inputMode={step < 1 ? 'decimal' : 'numeric'}
         disabled={disabled}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => setDraft(e.target.value)}
         onBlur={(e) => commit(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur()
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault()
             const delta = (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1) * step
+            setDraft(null)
             onCommit(snap(value + delta))
           }
         }}
@@ -106,7 +107,7 @@ function Swatches({ value, onPick, allowTransparent = true }: { value: string; o
       ))}
       <label className="swatch more" title="ほかの色">
         <Icon name="plus" size={14} />
-        <input type="color" value={value.startsWith('#') ? value : '#000000'} onChange={(e) => onPick(e.target.value)} />
+        <input type="color" aria-label="ほかの色" value={value.startsWith('#') ? value : '#000000'} onChange={(e) => onPick(e.target.value)} />
       </label>
     </div>
   )
@@ -162,6 +163,9 @@ const TYPE_LABEL: Record<SlideObject['type'], { label: string; icon: IconName }>
   chart: { label: 'グラフ', icon: 'chart' },
   line: { label: '線', icon: 'line' },
 }
+
+const TEXT_ALIGN_LABEL: Record<TextAlign, string> = { left: '左寄せ', center: '中央寄せ', right: '右寄せ' }
+const V_ALIGN_LABEL: Record<VAlign, string> = { top: '上', middle: '上下中央', bottom: '下' }
 
 const setTextStyle = (fn: (s: Draft<TextStyle>) => void) =>
   updateSelected((o) => {
@@ -275,7 +279,7 @@ function ChartSection({ obj }: { obj: ChartObject }) {
   return (
     <Section title="グラフ">
       <Seg value={obj.kind} options={KINDS} onPick={(v) => updateOne(obj.id, obj.type, (o) => { o.kind = v })} />
-      <button className="wide-btn" onClick={() => useEditor.setState({ dataEditorId: obj.id })}>
+      <button className="wide-btn" onClick={() => useEditor.setState({ modal: { kind: 'chart', id: obj.id } })}>
         <Icon name="table" size={15} />
         データを編集
       </button>
@@ -290,9 +294,8 @@ function ObjectPanel({ objs }: { objs: SlideObject[] }) {
   const box = boundsOf(objs)
   const multi = objs.length > 1
   const grouped = objs.some((o) => o.groupId)
-  const texts = objs.filter(hasStyle)
   const shapes = objs.filter(isShape)
-  const textObj = texts[0]
+  const textObj = objs.find(hasStyle)
   const oneGroup = multi && objs.every((o) => o.groupId && o.groupId === first.groupId)
   const head = !multi
     ? TYPE_LABEL[first.type]
@@ -371,22 +374,22 @@ function ObjectPanel({ objs }: { objs: SlideObject[] }) {
             )}
           </div>
           {textObj.type !== 'chart' && (
-            <div className="seg">
-              <IconButton icon="bold" title="太字" on={textObj.style.fontWeight >= 700} onClick={() => setTextStyle((s) => { s.fontWeight = textObj.style.fontWeight >= 700 ? 500 : 700 })} />
-              <IconButton icon="italic" title="斜体" on={textObj.style.italic} onClick={() => setTextStyle((s) => { s.italic = !textObj.style.italic })} />
-              <IconButton icon="strike" title="取り消し線" on={textObj.style.strike} onClick={() => setTextStyle((s) => { s.strike = !textObj.style.strike })} />
-            </div>
-          )}
-          {textObj.type !== 'chart' && (
-          <div className="seg">
-            {(['left', 'center', 'right'] as TextAlign[]).map((a) => (
-              <IconButton key={a} icon={`tx-${a[0]}` as IconName} title={{ left: '左寄せ', center: '中央寄せ', right: '右寄せ' }[a]} on={textObj.style.align === a} onClick={() => setTextStyle((s) => { s.align = a })} />
-            ))}
-            {shapes.length > 0 &&
-              (['top', 'middle', 'bottom'] as VAlign[]).map((v) => (
-                <IconButton key={v} icon={`va-${v[0]}` as IconName} title={{ top: '上', middle: '上下中央', bottom: '下' }[v]} on={textObj.style.vAlign === v} onClick={() => setTextStyle((s) => { s.vAlign = v })} />
-              ))}
-          </div>
+            <>
+              <div className="seg">
+                <IconButton icon="bold" title="太字" on={textObj.style.fontWeight >= 700} onClick={() => setTextStyle((s) => { s.fontWeight = textObj.style.fontWeight >= 700 ? 500 : 700 })} />
+                <IconButton icon="italic" title="斜体" on={textObj.style.italic} onClick={() => setTextStyle((s) => { s.italic = !textObj.style.italic })} />
+                <IconButton icon="strike" title="取り消し線" on={textObj.style.strike} onClick={() => setTextStyle((s) => { s.strike = !textObj.style.strike })} />
+              </div>
+              <div className="seg">
+                {TEXT_ALIGNS.map((a) => (
+                  <IconButton key={a} icon={`tx-${a[0]}` as IconName} title={TEXT_ALIGN_LABEL[a]} on={textObj.style.align === a} onClick={() => setTextStyle((s) => { s.align = a })} />
+                ))}
+                {shapes.length > 0 &&
+                  V_ALIGNS.map((v) => (
+                    <IconButton key={v} icon={`va-${v[0]}` as IconName} title={V_ALIGN_LABEL[v]} on={textObj.style.vAlign === v} onClick={() => setTextStyle((s) => { s.vAlign = v })} />
+                  ))}
+              </div>
+            </>
           )}
         </Section>
       )}
@@ -415,8 +418,6 @@ function SlidePanel() {
   const slideNumbers = useEditor((s) => s.doc.slideNumbers)
   const index = useEditor((s) => s.doc.slides.findIndex((x) => x.id === s.slideId))
   const total = useEditor((s) => s.doc.slides.length)
-  const [notes, setNotes] = useState(slide.notes)
-  useEffect(() => setNotes(slide.notes), [slide.id, slide.notes])
 
   return (
     <>
@@ -436,12 +437,16 @@ function SlidePanel() {
         <Toggle label="スライド番号" on={slideNumbers} onChange={setSlideNumbers} />
       </Section>
       <Section title="発表者ノート">
+        {/* スライドか、元に戻すなどでノートが変わったら作り直す（前のスライドのノートを一瞬でも見せない） */}
         <textarea
+          key={`${slide.id}:${slide.notes}`}
           className="notes"
-          value={notes}
+          defaultValue={slide.notes}
           placeholder="話す内容のメモ。発表者ビューに表示されます"
-          onChange={(e) => setNotes(e.target.value)}
-          onBlur={() => notes !== slide.notes && updateSlide((s) => { s.notes = notes }, slide.id)}
+          onBlur={(e) => {
+            const notes = e.target.value
+            if (notes !== slide.notes) updateSlide((s) => { s.notes = notes }, slide.id)
+          }}
         />
       </Section>
       <Section title="スライドの操作">

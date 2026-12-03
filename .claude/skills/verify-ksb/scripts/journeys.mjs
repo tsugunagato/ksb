@@ -64,7 +64,7 @@ const imageInfos = (page) =>
       const data = await new Promise((resolve) => {
         const r = new FileReader()
         r.onload = () => resolve(r.result)
-        r.readAsDataURL(new Blob([a.bytes], { type: a.mime }))
+        r.readAsDataURL(a.blob)
       })
       const img = new Image()
       img.src = a.url
@@ -103,6 +103,62 @@ const legacyKsb = () => {
   const manifest = { format: 'ksb', version: 1, assets: [] }
   return { doc, bytes: zipSync({ 'manifest.json': strToU8(JSON.stringify(manifest)), 'document.json': strToU8(JSON.stringify(doc)) }) }
 }
+// ── AI が書く JSON ──
+const AI_DECK = fileURLToPath(new URL('../fixtures/ai-deck.json', import.meta.url))
+const LLMS = fileURLToPath(new URL('../../../../public/llms.txt', import.meta.url))
+const SITE = 'https://tsugunagato.github.io/ksb/'
+/** Key-order-independent JSON, for "same document" checks. */
+const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x))
+/** Build a #doc= link with the exact snippet llms.txt gives to AIs (js or python), pointed at the harness origin. */
+const docLink = async (page, deck, lang = 'js') => {
+  const code = readFileSync(LLMS, 'utf8').match(new RegExp('```' + lang + '\\n([\\s\\S]*?)```'))[1]
+  const url = lang === 'js'
+    ? await new (async () => {}).constructor('deck', `${code}\nreturn url`)(deck)
+    : execFileSync('python3', ['-c', `import json, sys\ndeck = json.load(sys.stdin)\n${code}\nprint(url)`], { input: JSON.stringify(deck) }).toString().trim()
+  return url.replace(SITE, new URL('/', page.url()).href)
+}
+/** Drop a JSON file on the canvas, as a user dragging it in from the Finder. */
+const dropJson = async (page, name, text) => {
+  const dt = await page.evaluateHandle(([name, text]) => {
+    const d = new DataTransfer()
+    d.items.add(new File([text], name, { type: 'application/json' }))
+    return d
+  }, [name, text])
+  await page.locator('.canvas').dispatchEvent('drop', { dataTransfer: dt })
+}
+const toastText = (page) => page.locator('.toast').textContent()
+const openMenu = async (page, label) => {
+  await page.getByRole('button', { name: 'ファイル', exact: true }).click()
+  return page.locator('.menu-item', { hasText: label })
+}
+/** Check the fixture deck as the parser should lay it out. */
+const checkAiDeck = (expect, doc, where) => {
+  const [s1, s2, s3, s4] = doc.slides
+  expect(doc.slides.length === 5 && doc.title === 'チームの開発体制を見直す' && doc.slideNumbers === true, `${where}: 5 slides, title and slide numbers from the JSON`)
+  const kicker = s1.objects[0]
+  expect(kicker.x === 132 && kicker.y === 120 && kicker.w === 1656 && kicker.style.fontFamily === 'Inter' && kicker.style.lineHeight === 1.5, `${where}: omitted x/y/w/lineHeight take the defaults (${kicker.x},${kicker.y} w${kicker.w})`)
+  expect(s1.background === '#F3F0FF' && s2.background === '#FFFFFF' && s1.notes === '自己紹介は短く。', `${where}: background and notes, defaults where omitted`)
+  const [, title, body] = s2.objects
+  expect(title.y === 120 + Math.round(26 * 1.5) + 40 && body.y === 420, `${where}: y omitted → below the previous object, 40 apart (title y ${title.y})`)
+  const shape = s4.objects.find((o) => o.id === 'small')
+  expect(shape.style.align === 'center' && shape.style.fontWeight === 700 && shape.radius === 24, `${where}: a rect gets the rect defaults (centered bold text, radius 24)`)
+  const arrows = s4.objects.filter((o) => o.type === 'line')
+  const pair = s4.objects.find((o) => o.id === 'pair')
+  expect(arrows.length === 2 && arrows.every((l) => l.startBind && l.endBind) && onSideMid(ends(arrows[0]).x1, ends(arrows[0]).y1, shape) && onSideMid(ends(arrows[0]).x2, ends(arrows[0]).y2, pair), `${where}: arrows bound by id start and end on the shapes' sides`)
+  const chart = s3.objects.find((o) => o.type === 'chart')
+  expect(chart.series[1].color === '#F0457A' && chart.style.fontFamily === 'Inter', `${where}: chart series colors and style from the chart defaults`)
+  const table = s4.objects.find((o) => o.type === 'table')
+  expect(Math.abs(table.cols[0] - 0.5) < 1e-9 && table.header === true, `${where}: table cols 2:1:1 normalized to ${table.cols.map((c) => c.toFixed(2))}`)
+}
+const shotAll = async (page, shot, n, prefix) => {
+  for (let i = 1; i <= n; i++) {
+    await goSlide(page, i)
+    // the notes panel syncs to the slide one frame late (useEffect); let it settle before the picture
+    await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))))
+    await shot(`${prefix}-${i}`)
+  }
+}
+
 const cards = (st) => objectsOf(st).filter((o) => o.type === 'rect' && o.w === 520)
 const ends = (l) => ({
   x1: l.flipX ? l.x + l.w : l.x,
@@ -644,6 +700,134 @@ export const JOURNEYS = {
     },
   },
 
+  'ai-json-open': {
+    about: 'open an AI-written JSON (few fields, no ids) through 開く: five slides laid out with the defaults, no corrections, not marked unsaved',
+    options: { noFsAccess: true },
+    async run({ page, expect, shot }) {
+      const chooser = await fileChooser(page, async () => (await openMenu(page, '開く')).click())
+      await chooser.setFiles(AI_DECK)
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 5)
+      checkAiDeck(expect, (await state(page)).doc, 'opened JSON')
+      const toast = await toastText(page)
+      expect(toast.includes('を開きました') && !toast.includes('直しました'), `toast: ${toast}`)
+      expect(!(await page.locator('.file-meta').textContent()).includes('未保存'), 'a freshly opened JSON is not unsaved')
+      await shotAll(page, shot, 5, 'ai-deck')
+    },
+  },
+
+  'ai-json-drop': {
+    about: 'drop a tiny hand-written JSON (with mistakes) on the canvas: it opens, the mistakes are fixed and reported in the toast',
+    async run({ page, expect, shot }) {
+      const json = JSON.stringify({ slides: [{ objects: [
+        { type: 'text', text: '落としたJSON', fontSize: 96, fontWeight: 900 },
+        { type: 'text', text: '本文', fontFamily: 'Comic Sans' },
+        { type: 'star' },
+        { type: 'chart', labels: ['A', 'B', 'C'], series: [{ name: '売上', values: [3, 5] }] },
+      ] }] })
+      await dropJson(page, 'メモ.json', json)
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 1)
+      const { doc } = await state(page)
+      const [title, body, chart] = doc.slides[0].objects
+      expect(doc.title === 'メモ' && doc.slides[0].objects.length === 3, `title from the file name, the unknown type dropped (${doc.title}, ${doc.slides[0].objects.length} objects)`)
+      expect(title.y === 120 && body.y === 120 + 96 * 1.5 + 40 && body.style.fontFamily === 'Zen Kaku Gothic New', `flowed below the title (y ${body.y}); unknown font replaced by the default`)
+      expect(JSON.stringify(chart.series[0].values) === '[3,5,0]', `chart values padded to the labels (${chart.series[0].values})`)
+      const toast = await toastText(page)
+      expect(toast.includes('3件を直しました'), `toast reports the fixes: ${toast}`)
+      await shot('dropped')
+    },
+  },
+
+  'doc-link': {
+    about: 'open a #doc= link built with the llms.txt JS snippet: deck appears, hash cleared, survives reload; a Python-built link pasted over unsaved edits asks first',
+    async run({ page, expect, shot }) {
+      const deck = JSON.parse(readFileSync(AI_DECK, 'utf8'))
+      const link = await docLink(page, deck)
+      await page.goto('about:blank')
+      await page.goto(link)
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 5)
+      checkAiDeck(expect, (await state(page)).doc, 'link')
+      expect((await page.evaluate(() => location.hash)) === '', 'the hash is cleared after loading')
+      await shot('from-link')
+      await page.waitForTimeout(800)
+      await page.reload()
+      await page.locator('.canvas').waitFor()
+      expect((await state(page)).doc.slides.length === 5, 'reload keeps the linked deck (autosaved, not reloaded from the link)')
+
+      await page.getByRole('button', { name: '表を挿入', exact: true }).click()
+      await page.keyboard.press('Escape')
+      page.removeAllListeners('dialog')
+      const prompts = []
+      page.on('dialog', (d) => {
+        prompts.push(d.message())
+        d.accept()
+      })
+      const pyLink = await docLink(page, { title: 'Python で作った', slides: [{ objects: [{ type: 'text', text: 'pythonから' }] }] }, 'python')
+      await page.evaluate((h) => (location.hash = h), new URL(pyLink).hash)
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 1)
+      expect(prompts.length === 1 && prompts[0].includes('保存していない変更'), `unsaved edits ask before the link replaces them (${JSON.stringify(prompts)})`)
+      expect((await state(page)).doc.title === 'Python で作った' && (await page.evaluate(() => location.hash)) === '', 'the pasted link (hashchange) opened and was cleared')
+    },
+  },
+
+  'json-roundtrip': {
+    about: 'add a picture, export with JSONに書き出し（AI用）, start a new document, open the JSON: the same document and picture come back',
+    options: { noFsAccess: true },
+    async run({ page, expect, shot, dir }) {
+      const png = join(dir, 'pixel.png')
+      writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGP4z8AAQQxwFgBB0gX7h/C5SAAAAABJRU5ErkJggg==', 'base64'))
+      await page.mouse.click(...(await toScreen(page, 60, 60)))
+      await (await fileChooser(page, () => page.keyboard.press('i'))).setFiles(png)
+      await page.waitForFunction(() => document.querySelector('.canvas img') !== null)
+      await page.getByRole('button', { name: 'グラフを挿入', exact: true }).click()
+      await page.keyboard.press('Escape')
+      const before = (await state(page)).doc
+      const item = await openMenu(page, 'JSONに書き出し')
+      const [download] = await Promise.all([page.waitForEvent('download'), item.click()])
+      const file = join(dir, download.suggestedFilename())
+      await download.saveAs(file)
+      const text = readFileSync(file, 'utf8')
+      const json = JSON.parse(text)
+      const img = before.slides[0].objects.find((o) => o.type === 'image')
+      expect(file.endsWith(`${before.title}.json`) && json.$schema.endsWith('/ksb.schema.json'), `downloaded ${download.suggestedFilename()} with $schema`)
+      expect(json.assets?.[img.assetId]?.startsWith('data:image/png;base64,'), 'the picture is inside as a data: URL')
+      expect(text.split('\n').length > before.slides.reduce((n, s) => n + s.objects.length, 0), 'one object per line')
+      expect(!JSON.stringify(json.slides[1].objects[0]).includes('lineHeight'), 'default values are left out')
+      page.removeAllListeners('dialog')
+      page.on('dialog', (d) => d.accept())
+      await (await openMenu(page, '新規作成')).click()
+      await (await fileChooser(page, async () => (await openMenu(page, '開く')).click())).setFiles(file)
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 2)
+      const after = (await state(page)).doc
+      expect(canon(after) === canon(before), 'reopened document equals the exported one')
+      await page.waitForFunction(() => document.querySelector('.canvas img')?.complete)
+      expect(await page.locator('.canvas img').evaluate((el) => el.naturalWidth === 3 && el.naturalHeight === 2), 'the picture shows again (3×2)')
+      await shot('reopened')
+    },
+  },
+
+  'ksb-api': {
+    about: 'window.ksb: getDocument returns the short JSON, loadDocument replaces the deck as one undoable edit and returns warnings, bad input throws',
+    async run({ page, expect, shot }) {
+      const before = (await state(page)).doc
+      const result = await page.evaluate(async () => {
+        const doc = window.ksb.getDocument()
+        doc.slides.push({ objects: [{ type: 'text', text: 'AI が足したスライド', fontSize: 72 }, { type: 'rect', rotation: 45 }] })
+        const { warnings } = await window.ksb.loadDocument(doc)
+        const err = await window.ksb.loadDocument({ slides: 'none' }).then(() => '', (e) => e.message)
+        return { docs: window.ksb.docs, keys: Object.keys(window.ksb), warnings, err }
+      })
+      expect(result.docs.endsWith('/llms.txt') && result.keys.join() === 'docs,getDocument,loadDocument', `API surface: ${result.keys}`)
+      const { doc } = await state(page)
+      expect(doc.slides.length === 3 && canon(doc.slides.slice(0, 2)) === canon(before.slides), 'loadDocument added the slide and kept the rest identical (ids too)')
+      expect(result.warnings.length === 1 && result.warnings[0].includes('rotation'), `warnings returned: ${JSON.stringify(result.warnings)}`)
+      expect(result.err.includes('slides'), `nothing usable throws: ${result.err}`)
+      await goSlide(page, 3)
+      await shot('loaded')
+      await page.keyboard.press(`${MOD}+z`)
+      expect(canon((await state(page)).doc) === canon(before), '⌘Z restores the previous deck')
+    },
+  },
+
   present: {
     about: 'start the slideshow, advance with →, leave with Esc',
     async run({ page, expect, shot }) {
@@ -656,6 +840,328 @@ export const JOURNEYS = {
       await page.keyboard.press('Escape')
       await page.locator('.show').waitFor({ state: 'detached' })
       expect((await state(page)).presenting === null, 'presentation ended')
+    },
+  },
+
+  'text-empty-esc': {
+    about: 'click with the text tool, press Esc without typing: the empty box is removed; ⌘Z brings it back',
+    async run({ page, expect, shot }) {
+      const before = objectsOf(await state(page)).length
+      await page.keyboard.press('t')
+      await clickAt(page, 1700, 950)
+      let st = await state(page)
+      const made = objectsOf(st).find((o) => o.id === st.editingId)
+      expect(made?.type === 'text' && made.text === '' && objectsOf(st).length === before + 1, `a click adds an empty text box in edit mode (${objectsOf(st).length} objects)`)
+      await page.keyboard.press('Escape')
+      st = await state(page)
+      expect(objectsOf(st).length === before && !objectsOf(st).some((o) => o.id === made.id) && st.editingId === null, 'Esc with no text removes the box and ends editing')
+      await page.keyboard.press(`${MOD}+z`)
+      st = await state(page)
+      const back = objectsOf(st).find((o) => o.id === made.id)
+      expect(back?.type === 'text' && back.text === '' && objectsOf(st).length === before + 1, '⌘Z restores the empty box')
+      await shot('restored')
+    },
+  },
+
+  dialogs: {
+    about: 'with the chart data editor, the PowerPoint dialog or the template picker open, tool keys and Delete do nothing; Esc closes it and keeps the document and selection',
+    async run({ page, expect, shot }) {
+      await page.getByRole('button', { name: 'グラフを挿入', exact: true }).click()
+      const dialogs = [
+        ['グラフのデータ', () => page.locator('.ctx').getByRole('button', { name: 'データを編集' }).click()],
+        ['PowerPointに書き出し', async () => (await openMenu(page, 'PowerPointに書き出し…')).click()],
+        ['テンプレート', () => page.getByTitle('スライドを追加').click()],
+      ]
+      for (const [name, open] of dialogs) {
+        const before = await state(page)
+        expect(before.selection.length === 1 && before.tool === 'select', `${name}: the chart is selected before opening (${before.selection})`)
+        await open()
+        const dialog = page.getByRole('dialog', { name, exact: true })
+        await dialog.waitFor()
+        await shot(`open-${name}`)
+        for (const key of ['r', 'o', 'Delete', 'ArrowRight']) await page.keyboard.press(key)
+        let st = await state(page)
+        expect(canon(st.doc) === canon(before.doc) && st.tool === 'select' && st.selection.join() === before.selection.join(), `${name}: r, o, Delete and → change nothing (tool ${st.tool})`)
+        await page.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'detached' })
+        st = await state(page)
+        expect(canon(st.doc) === canon(before.doc) && st.selection.join() === before.selection.join() && st.slideId === before.slideId, `${name}: Esc closes it, document and selection unchanged`)
+      }
+    },
+  },
+
+  align: {
+    about: 'align two objects to each other (左右中央, then 左揃え) and one object to the slide (左右中央, 下揃え)',
+    async run({ page, expect, shot }) {
+      const objs = objectsOf(await state(page))
+      const kicker = objs.find((o) => o.text === 'KSB')
+      const sub = objs.find((o) => o.text === 'ダブルクリックで文字を編集できます')
+      await clickAt(page, kicker.x + 40, kicker.y + 20)
+      await page.keyboard.down('Shift')
+      await clickAt(page, sub.x + 40, sub.y + 30)
+      await page.keyboard.up('Shift')
+      expect((await state(page)).selection.length === 2, 'two objects selected')
+      const ctx = page.locator('.ctx')
+      const get = async () => {
+        const o = objectsOf(await state(page))
+        return [o.find((x) => x.id === kicker.id), o.find((x) => x.id === sub.id)]
+      }
+      const left = Math.min(kicker.x, sub.x)
+      const right = Math.max(kicker.x + kicker.w, sub.x + sub.w)
+      await ctx.getByRole('button', { name: '左右中央', exact: true }).click()
+      let [k, s] = await get()
+      const mid = (left + right) / 2
+      expect(k.x === Math.round(mid - kicker.w / 2) && s.x === Math.round(mid - sub.w / 2) && k.y === kicker.y && s.y === sub.y, `左右中央 centers both on the selection (${k.x}, ${s.x})`)
+      await ctx.getByRole('button', { name: '左揃え', exact: true }).click()
+      ;[k, s] = await get()
+      expect(k.x === left && s.x === left, `左揃え puts both at x=${left} (${k.x}, ${s.x})`)
+      await shot('two')
+
+      await page.keyboard.press('Escape')
+      await clickAt(page, k.x + 40, k.y + 20)
+      expect((await state(page)).selection.join() === kicker.id, 'one object selected')
+      await ctx.getByRole('button', { name: '左右中央', exact: true }).click()
+      await ctx.getByRole('button', { name: '下揃え', exact: true }).click()
+      ;[k] = await get()
+      expect(k.x === Math.round(960 - k.w / 2) && k.y === 1080 - k.h, `one object aligns to the slide (${k.x},${k.y} ${k.w}×${k.h})`)
+      await shot('one')
+    },
+  },
+
+  zoom: {
+    about: '⌘+wheel far in and far out stops at 400% and 10%; the zoom buttons stop there too; fit returns to the window',
+    async run({ page, expect }) {
+      const value = () => page.locator('.zoom-value').textContent()
+      const fit = await value()
+      const wheel = async (dy) => {
+        // the middle of the window stays over the stage at any zoom (the slide itself may be scrolled away)
+        const { width, height } = page.viewportSize()
+        await page.mouse.move(width / 2, height / 2)
+        await page.keyboard.down(MOD)
+        for (let i = 0; i < 12; i++) await page.mouse.wheel(0, dy)
+        await page.keyboard.up(MOD)
+      }
+      await wheel(-400)
+      expect((await value()) === '400%', `wheel in stops at 400% (${await value()})`)
+      await page.getByTitle('拡大', { exact: true }).click()
+      expect((await value()) === '400%', '拡大 at the limit stays at 400%')
+      await wheel(400)
+      expect((await value()) === '10%', `wheel out stops at 10% (${await value()})`)
+      await page.getByTitle('縮小', { exact: true }).click()
+      expect((await value()) === '10%', '縮小 at the limit stays at 10%')
+      await page.getByTitle('画面に合わせる').click()
+      expect((await value()) === fit, `fit returns to ${fit}`)
+    },
+  },
+
+  'text-align': {
+    about: 'the 文字 section: 中央寄せ / 右寄せ set a text box\'s align; 下 / 上 set a shape\'s vertical position',
+    async run({ page, expect, shot }) {
+      const sub = objectsOf(await state(page)).find((o) => o.text === 'ダブルクリックで文字を編集できます')
+      await clickAt(page, sub.x + 40, sub.y + 30)
+      const ctx = page.locator('.ctx')
+      const styleOf = async (id) => objectsOf(await state(page)).find((o) => o.id === id).style
+      expect(!(await ctx.getByRole('button', { name: '下', exact: true }).count()), 'no vertical buttons for a text box')
+      await ctx.getByRole('button', { name: '中央寄せ', exact: true }).click()
+      expect((await styleOf(sub.id)).align === 'center', '中央寄せ → align center')
+      expect((await ctx.getByRole('button', { name: '中央寄せ', exact: true }).getAttribute('aria-pressed')) === 'true', '中央寄せ shows pressed')
+      await ctx.getByRole('button', { name: '右寄せ', exact: true }).click()
+      expect((await styleOf(sub.id)).align === 'right', '右寄せ → align right')
+
+      await page.keyboard.press('r')
+      await drag(page, [1500, 860], [1800, 1040])
+      const rect = objectsOf(await state(page)).find((o) => o.type === 'rect' && o.x === 1500)
+      expect(!!rect && (await state(page)).selection.join() === rect.id, 'a new rect is drawn and selected')
+      await ctx.getByRole('button', { name: '下', exact: true }).click()
+      expect((await styleOf(rect.id)).vAlign === 'bottom', '下 → vAlign bottom')
+      await ctx.getByRole('button', { name: '上', exact: true }).click()
+      let st = await styleOf(rect.id)
+      expect(st.vAlign === 'top' && st.align === 'center', `上 → vAlign top, align untouched (${st.align})`)
+      await shot('styled')
+    },
+  },
+
+  'editor-keys': {
+    about: 'v / r / o pick tools and Esc returns to select; arrows nudge the selection by 1 (Shift 10); with nothing selected ← → ↑ ↓ change slides',
+    async run({ page, expect }) {
+      for (const [key, tool] of [['r', 'rect'], ['o', 'ellipse'], ['v', 'select'], ['l', 'line'], ['t', 'text']]) {
+        await page.keyboard.press(key)
+        expect((await state(page)).tool === tool, `${key} → ${tool}`)
+      }
+      await page.keyboard.press('v')
+      const kicker = objectsOf(await state(page)).find((o) => o.text === 'KSB')
+      await clickAt(page, kicker.x + 40, kicker.y + 20)
+      const at = async () => objectsOf(await state(page)).find((o) => o.id === kicker.id)
+      await page.keyboard.press('ArrowRight')
+      expect((await at()).x === kicker.x + 1, 'ArrowRight nudges x by 1')
+      await page.keyboard.press('Shift+ArrowRight')
+      expect((await at()).x === kicker.x + 11, 'Shift+ArrowRight nudges x by 10')
+      await page.keyboard.press('ArrowLeft')
+      expect((await at()).x === kicker.x + 10, 'ArrowLeft nudges x by −1')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Shift+ArrowUp')
+      expect((await at()).y === kicker.y - 9, 'ArrowDown +1 then Shift+ArrowUp −10')
+      await page.keyboard.press('r')
+      await page.keyboard.press('Escape')
+      let st = await state(page)
+      expect(st.tool === 'select' && st.selection.join() === kicker.id, 'Esc with a draw tool returns to select and keeps the selection')
+      await page.keyboard.press('Escape')
+      st = await state(page)
+      expect(st.selection.length === 0, 'second Esc clears the selection')
+      const [s1, s2] = st.doc.slides.map((s) => s.id)
+      await page.keyboard.press('ArrowDown')
+      expect((await state(page)).slideId === s2, 'ArrowDown with nothing selected moves to slide 2')
+      await page.keyboard.press('ArrowDown')
+      expect((await state(page)).slideId === s2, 'ArrowDown on the last slide stays')
+      await page.keyboard.press('ArrowUp')
+      expect((await state(page)).slideId === s1, 'ArrowUp moves back to slide 1')
+      await page.keyboard.press('ArrowRight')
+      expect((await state(page)).slideId === s2, 'ArrowRight with nothing selected moves to slide 2')
+      await page.keyboard.press('ArrowLeft')
+      expect((await state(page)).slideId === s1, 'ArrowLeft moves back to slide 1')
+    },
+  },
+
+  'ai-json-zero-size': {
+    about: 'drop a JSON whose text box has w 0 and no h, followed by a second text: every object gets a finite position and size, and the second flows below the first',
+    async run({ page, expect, shot }) {
+      await dropJson(page, 'ゼロ幅.json', JSON.stringify({ slides: [{ objects: [{ type: 'text', text: 'a', w: 0 }, { type: 'text', text: 'b' }] }] }))
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 1)
+      const [a, b] = (await state(page)).doc.slides[0].objects
+      const boxes = JSON.stringify([a, b].map((o) => o && [o.x, o.y, o.w, o.h].map(String)))
+      expect([a, b].every((o) => o && [o.x, o.y, o.w, o.h].every(Number.isFinite)), `every x/y/w/h is finite (${boxes})`)
+      expect(a.w > 0 && b.y === a.y + a.h + 40, `w 0 is dropped like an omitted width, and the second text flows 40 below the first (w ${a.w}, ${a.y}+${a.h} → ${b.y})`)
+      await shot('dropped')
+    },
+  },
+
+  'number-field-clamp': {
+    about: 'font size at its minimum 8: typing 3 and Enter is clamped, and the field shows 8 again, not the rejected 3',
+    async run({ page, expect, shot }) {
+      const sub = objectsOf(await state(page)).find((o) => o.text === 'ダブルクリックで文字を編集できます')
+      await clickAt(page, sub.x + 40, sub.y + 30)
+      const pt = page.locator('.ctx label.num').filter({ has: page.locator('span', { hasText: /^pt$/ }) }).first().locator('input')
+      const size = async () => objectsOf(await state(page)).find((o) => o.id === sub.id).style.fontSize
+      await place(page, { pt: 8 })
+      expect((await size()) === 8 && (await pt.inputValue()) === '8', `8 is stored and shown (${await size()}, field ${await pt.inputValue()})`)
+      await place(page, { pt: 3 })
+      expect((await size()) === 8, `3 is clamped to the minimum (stored ${await size()})`)
+      expect((await pt.inputValue()) === '8', `the field shows the stored 8, not the rejected text (field ${await pt.inputValue()})`)
+      await shot('clamped')
+    },
+  },
+
+  'filmstrip-reorder': {
+    about: 'drag a slide thumbnail over the next one and let go outside the filmstrip: the order stays; drop it on the filmstrip: the slides swap',
+    async run({ page, expect, shot }) {
+      const order = async () => (await state(page)).doc.slides.map((s) => s.id)
+      const before = await order()
+      const thumbs = page.locator('.film .thumb')
+      const center = (b, fx = 0.5) => [b.x + b.width * fx, b.y + b.height / 2]
+      const dragOverSecond = async () => {
+        await page.mouse.move(...center(await thumbs.nth(0).boundingBox()))
+        await page.mouse.down()
+        await page.mouse.move(...center(await thumbs.nth(1).boundingBox(), 0.75), { steps: 8 })
+        expect((await page.locator('.film .drop-mark').count()) === 1, 'the drop mark shows past slide 2')
+      }
+      await dragOverSecond()
+      await page.mouse.move(...(await toScreen(page, 960, 540)), { steps: 8 })
+      await page.mouse.up()
+      expect((await order()).join() === before.join(), `let go outside the filmstrip: order unchanged (${(await order()).join()})`)
+      expect((await page.locator('.film .drop-mark, .film .is-dragging').count()) === 0, 'no drag marks left behind')
+      await dragOverSecond()
+      await page.mouse.up()
+      expect((await order()).join() === [before[1], before[0]].join(), `dropped past slide 2: the slides swapped (${(await order()).join()})`)
+      await shot('reordered')
+    },
+  },
+
+  'dialog-ime-esc': {
+    about: 'in the chart data editor, Esc while an IME composition is open cancels the composition and keeps the dialog; Esc after it closes the dialog',
+    async run({ page, expect }) {
+      await page.getByRole('button', { name: 'グラフを挿入', exact: true }).click()
+      await page.locator('.ctx').getByRole('button', { name: 'データを編集' }).click()
+      const dialog = page.getByRole('dialog', { name: 'グラフのデータ', exact: true })
+      await page.locator('[data-grid="1,0"]').click()
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Input.imeSetComposition', { text: 'か', selectionStart: 1, selectionEnd: 1 })
+      // listen before pressing, so the keydown cannot arrive first
+      await page.evaluate(() => addEventListener('keydown', (e) => (window.__escComposing = e.isComposing), { once: true, capture: true }))
+      await page.keyboard.press('Escape')
+      expect((await page.evaluate(() => window.__escComposing)) === true, 'the Esc keydown arrives with isComposing')
+      expect(await dialog.isVisible(), 'Esc during the composition keeps the dialog open')
+      await cdp.send('Input.insertText', { text: 'か' })
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'detached' })
+      expect(true, 'Esc after the composition closes the dialog')
+    },
+  },
+
+  'paste-under-dialog': {
+    about: 'copy an object, then ⌘V with the template picker or the PowerPoint dialog open pastes nothing onto the slide behind; with the dialog closed ⌘V pastes',
+    async run({ page, expect }) {
+      const kicker = objectsOf(await state(page)).find((o) => o.text === 'KSB')
+      await clickAt(page, kicker.x + 40, kicker.y + 20)
+      await page.keyboard.press(`${MOD}+c`)
+      const count = async () => objectsOf(await state(page)).length
+      const before = await count()
+      const dialogs = [
+        ['テンプレート', () => page.getByTitle('スライドを追加').click()],
+        ['PowerPointに書き出し', async () => (await openMenu(page, 'PowerPointに書き出し…')).click()],
+      ]
+      for (const [name, open] of dialogs) {
+        await open()
+        const dialog = page.getByRole('dialog', { name, exact: true })
+        await dialog.waitFor()
+        await page.keyboard.press(`${MOD}+v`)
+        expect((await count()) === before, `${name}: ⌘V pastes nothing behind the dialog (${await count()} objects, was ${before})`)
+        await page.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'detached' })
+      }
+      await page.keyboard.press(`${MOD}+v`)
+      expect((await count()) === before + 1, `with no dialog ⌘V pastes the copy (${await count()} objects)`)
+    },
+  },
+
+  'code-language-retry': {
+    about: 'a highlighting language that fails to download is tried again the next time it is picked, and the failure raises no page error',
+    // the aborted download itself is logged by Chrome; anything else (an unhandled rejection) still fails the journey
+    options: { allowErrors: [/^Failed to load resource: net::ERR_FAILED$/] },
+    async run({ page, expect, shot }) {
+      const python = /languages[_/]python\b/
+      let failed = 0
+      await page.route(python, (route) => (failed++, route.abort()))
+      await page.getByRole('button', { name: 'コードブロックを挿入', exact: true }).click()
+      await page.keyboard.type('\ndef f():\n    return 1')
+      await page.mouse.click(...(await toScreen(page, 60, 60)))
+      const code = objectsOf(await state(page)).find((o) => o.type === 'code')
+      await page.mouse.click(...(await toScreen(page, code.x + 40, code.y + 20)))
+      await page.locator('.ctx select').selectOption('python')
+      await page.waitForTimeout(500)
+      expect(failed > 0 && (await page.locator('.canvas .obj-code .hljs-keyword').count()) === 0, `offline: python failed to load (${failed} aborted) and the code shows uncolored`)
+      await page.unroute(python)
+      await page.locator('.ctx select').selectOption('javascript')
+      await page.locator('.ctx select').selectOption('python')
+      await page.locator('.canvas .obj-code .hljs-keyword').first().waitFor({ timeout: 3000 }).catch(() => {})
+      expect((await page.locator('.canvas .obj-code .hljs-keyword').count()) > 0, 'back online: picking python again downloads it and colors the keywords')
+      await shot('python')
+    },
+  },
+
+  'insert-then-place': {
+    about: "insert a table and then a chart, and type each one's X and Y right after the insert, 15 times: the fields never mix the previous selection's value into what was typed",
+    async run({ page, expect }) {
+      await page.getByTitle('スライドを追加').click()
+      await page.locator('.layout-item', { hasText: '白紙' }).click()
+      for (let i = 0; i < 15; i++) {
+        await page.getByRole('button', { name: '表を挿入', exact: true }).click()
+        await place(page, { X: 120, Y: 120 })
+        await page.getByRole('button', { name: 'グラフを挿入', exact: true }).click()
+        await place(page, { X: 1000, Y: 80 })
+        const st = await state(page)
+        const chart = objectsOf(st).find((o) => o.id === st.selection[0])
+        expect(chart.type === 'chart' && chart.x === 1000 && chart.y === 80, `round ${i + 1}: the chart is at 1000,80 (${chart.x},${chart.y})`)
+      }
     },
   },
 }

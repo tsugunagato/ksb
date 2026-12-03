@@ -3,22 +3,14 @@ import { commit, currentSlide, useEditor } from './store'
 
 /** 文字編集の確定。空になった文字ボックスは消す */
 export const finishEditing = (id: string, text: string) => {
-  const { editing, doc } = useEditor.getState()
-  const obj = findObject(doc.slides, id)
-  if (obj && hasText(obj)) {
-    const removeEmpty = obj.type === 'text' && !text.trim()
-    commit((d) => {
-      const slide = d.slides.find((s) => s.objects.some((o) => o.id === id))
-      if (!slide) return
-      if (removeEmpty) {
-        slide.objects = slide.objects.filter((o) => o.id !== id)
-        return
-      }
-      const o = slide.objects.find((x) => x.id === id)
-      if (o && hasText(o) && o.text !== text) o.text = text
-    })
-  }
-  if (editing?.id === id) useEditor.setState({ editing: null })
+  commit((d) => {
+    const slide = d.slides.find((s) => s.objects.some((o) => o.id === id))
+    const o = slide?.objects.find((x) => x.id === id)
+    if (!slide || !o || !hasText(o)) return
+    if (o.type === 'text' && !text.trim()) slide.objects = slide.objects.filter((x) => x.id !== id)
+    else if (o.text !== text) o.text = text
+  })
+  if (useEditor.getState().editing?.id === id) useEditor.setState({ editing: null })
 }
 
 /** コードの編集を確定 */

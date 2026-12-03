@@ -31,8 +31,9 @@ const useElementSize = () => {
   return [ref, size] as const
 }
 
+// 描いた時点でキーを受け付ける（Preact の useEffect は描画の後まで遅れ、その間の ← → を取りこぼす）
 const useKeys = (win: Window) =>
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (handlePresentationKey(e)) e.preventDefault()
     }

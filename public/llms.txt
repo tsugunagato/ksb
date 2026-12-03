@@ -1,0 +1,259 @@
+# ksb
+
+> ブラウザだけで動くスライドエディタ（https://tsugunagato.github.io/ksb/）。AI はスライドを JSON で書き、ファイルかリンクで渡す。
+> このファイルは ksb のソースから自動で作っている。JSON Schema：https://tsugunagato.github.io/ksb/ksb.schema.json
+
+## 渡し方
+
+- **JSON ファイル**：`<題名>.json` を渡し、ksb の「ファイル → 開く…」か、画面へのドラッグ＆ドロップで開いてもらう。
+- **リンク**：`https://tsugunagato.github.io/ksb/#doc=<payload>`。payload は JSON を deflate-raw で圧縮して base64url にしたもの（圧縮しない base64url も読める）。# より後ろはサーバーに送られない。開くとアドレスから消え、ブラウザ内に自動保存される。長いリンクはチャットで切れることがあるので、画像を入れた大きな文書はファイルで渡す。
+- **今あるスライドを直す**：ユーザーに「ファイル → JSONに書き出し（AI用）」で書き出してもらい、直した JSON を返す。id を残すと同じオブジェクトのまま。画像は末尾の assets（id → data: URL）に入っている。
+- **ブラウザを操作できる AI**：ページの `window.ksb` を使う。
+  - `ksb.getDocument()`：今の文書を同じ JSON で返す（画像は assetId だけ。中身はページにある）
+  - `await ksb.loadDocument(json)`：文書を置き換え、`{ warnings }` を返す。1回の編集なので ⌘Z で戻せる
+  - `ksb.docs`：このファイルの URL
+
+```js
+// リンクを作る（ブラウザ・Node 18+）
+const bytes = new Uint8Array(await new Response(new Blob([JSON.stringify(deck)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
+const url = 'https://tsugunagato.github.io/ksb/#doc=' + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+```
+
+```python
+import base64, json, zlib
+c = zlib.compressobj(9, zlib.DEFLATED, -15)
+raw = c.compress(json.dumps(deck, ensure_ascii=False).encode()) + c.flush()
+url = "https://tsugunagato.github.io/ksb/#doc=" + base64.urlsafe_b64encode(raw).decode().rstrip("=")
+```
+
+## 文書
+
+`{ "title": "題名", "slideNumbers": false, "slides": [ { "background": "#FFFFFF", "notes": "発表者ノート", "objects": [ … ] } ] }`
+
+- スライドは 1920×1080 px、原点は左上。上の値はどれも省ける（省くと既定値）。
+- オブジェクトは `type` だけが必須。後ろに書いたものほど前面に出る。
+- x を省くと 132（左右の余白）。y を省くと直前のオブジェクトの下に 40 空けて置く（スライドの最初は 120）。
+- text の w を省くと右の余白まで、h を省くと文字の量から見積もる（表示したときに測り直す）。
+- style の項目は style の中にもオブジェクトの直下にも書ける。省いた項目はその種類の既定値。
+- 読めない値や知らない項目は直すか無視して、どこを直したかを知らせる。
+
+## オブジェクト
+
+共通：id（ほかから指す名前（線でつなぐ相手にだけ付ければよい））、x（左端）、y（上端）、w（幅）、h（高さ）、groupId（同じ値のものを1つのグループにする）
+
+### text
+
+例：`{"type":"text","text":"伝えたいことを一文で","fontSize":72,"fontWeight":700}`
+
+既定の大きさ：w 右の余白まで、h 文字の量から
+
+| 項目 | 既定値 | 説明 |
+|---|---|---|
+| text | `""` | 文字（\n で改行） |
+| style | `{}` | 文字の見た目。既定値は下の style の表と、ここに書いた違い |
+
+### rect
+
+例：`{"type":"rect","x":132,"y":480,"w":520,"h":360,"text":"カード"}`
+
+既定の大きさ：w 400、h 300
+
+| 項目 | 既定値 | 説明 |
+|---|---|---|
+| fill | `"#F3F0FF"` | 塗りの色 |
+| stroke | `null` | 線・枠線の色（図形は null で枠なし） |
+| strokeWidth | `0` | 線・枠線の太さ |
+| radius | `24` | 角丸の半径 |
+| text | `""` | 文字（\n で改行） |
+| style | `{"fontSize":36,"fontWeight":700,"align":"center","vAlign":"middle"}` | 文字の見た目。既定値は下の style の表と、ここに書いた違い |
+
+### ellipse
+
+例：`{"type":"ellipse","x":1300,"y":420,"w":360,"h":360,"fill":"#FFE4EC"}`
+
+既定の大きさ：w 400、h 300
+
+| 項目 | 既定値 | 説明 |
+|---|---|---|
+| fill | `"#F3F0FF"` | 塗りの色 |
+| stroke | `null` | 線・枠線の色（図形は null で枠なし） |
+| strokeWidth | `0` | 線・枠線の太さ |
+| radius | `0` | 角丸の半径 |
+| text | `""` | 文字（\n で改行） |
+| style | `{"fontSize":36,"fontWeight":700,"align":"center","vAlign":"middle"}` | 文字の見た目。既定値は下の style の表と、ここに書いた違い |
+
+### image
+
+例：`{"type":"image","src":"https://example.com/photo.png","x":1000,"y":240,"w":788,"h":600}`
+
+既定の大きさ：w 800、h 600
+
+| 項目 | 既定値 | 説明 |
+|---|---|---|
+| assetId | `""` | assets の画像の id |
+| fit | `"cover"` | cover は枠を埋める、contain は全体を見せる：cover / contain |
+| radius | `0` | 角丸の半径 |
+| src |  | 画像の data: URL か http(s) の URL（読めないと省く） |
+
+### code
+
+例：`{"type":"code","language":"python","code":"print(\"hello\")"}`
+
+既定の大きさ：w 1100、h 300
+
+| 項目 | 既定値 | 説明 |
+|---|---|---|
+| code | `"function greet(name) {\n  return `こんにちは、${name}`\n}"` | コード |
+| language | `"javascript"` | 色分けの言語：plaintext / bash / c / cpp / csharp / css / diff / dockerfile / go / xml / java / javascript / json / kotlin / markdown / php / python / ruby / rust / sql / swift / typescript / yaml |
+| theme | `"dark"` | 配色：dark / light |
+| fontSize | `30` | 文字の大きさ |
+| lineNumbers | `false` | 行番号 |
+| radius | `20` | 角丸の半径 |
+
+### table
+
+例：`{"type":"table","rows":[["項目","A案","B案"],["費用","低い","高い"]]}`
+
+既定の大きさ：w 1200、h 320
+
+| 項目 | 既定値 | 説明 |
+|---|---|---|
+| rows | `[["見出し1","見出し2","見出し3"],["","",""],["","",""],["","",""]]` | 表のセル rows[行][列]（1行目が見出し） |
+| cols | `[0.3333333333333333,0.3333333333333333,0.3333333333333333]` | 列の幅の比率（合計は自動で1にそろえる） |
+| header | `true` | 1行目を見出しにする |
+| headerFill | `"#F3F0FF"` | 見出し行の色 |
+| lineColor | `"#D9D7E0"` | 罫線の色 |
+| style | `{"fontSize":30}` | 文字の見た目。既定値は下の style の表と、ここに書いた違い |
+
+### chart
+
+例：`{"type":"chart","kind":"bar","labels":["1月","2月","3月"],"series":[{"name":"売上","values":[32,45,41]}]}`
+
+既定の大きさ：w 1200、h 640
+
+| 項目 | 既定値 | 説明 |
+|---|---|---|
+| kind | `"bar"` | グラフの種類：bar / line / pie / donut |
+| labels | `["1月","2月","3月","4月"]` | 項目名 |
+| series | `[{"name":"今年","color":"#6E56CF","values":[32,45,41,58]},{"name":"昨年","color":"#F0457A","values":[24,30,36,40]}]` | 系列 [{ "name", "values": labels と同じ数の数, "color"（省くと系列色を順に） }] |
+| legend | `true` | 凡例を出す |
+| values | `false` | 数値を出す |
+| style | `{"fontFamily":"Inter","fontSize":26,"color":"#7B7887"}` | 文字の見た目。既定値は下の style の表と、ここに書いた違い |
+
+### line
+
+例：`{"type":"line","x1":400,"y1":600,"x2":900,"y2":600}`
+
+既定の大きさ：w 400、h 0
+
+| 項目 | 既定値 | 説明 |
+|---|---|---|
+| flipX | `false` | 始点が右側 |
+| flipY | `false` | 始点が下側 |
+| stroke | `"#1D1B26"` | 線・枠線の色（図形は null で枠なし） |
+| strokeWidth | `6` | 線・枠線の太さ |
+| dashed | `false` | 破線 |
+| start | `"none"` | 始点の形：none / arrow / dot |
+| end | `"arrow"` | 終点の形：none / arrow / dot |
+| x1 |  | 始点（x1, y1）と終点（x2, y2）。x, y, w, h の代わりに書ける |
+| startBind |  | 始点をつなぐ相手 { "id", "anchor": n / e / s / w / auto（既定 auto は向きで辺を選ぶ） }。座標は相手から決まる |
+| endBind |  | 終点をつなぐ相手（startBind と同じ形） |
+
+## style
+
+| 項目 | 既定値（text） | 説明 |
+|---|---|---|
+| fontFamily | `"Zen Kaku Gothic New"` | 書体（下の表の family） |
+| fontSize | `40` | 文字の大きさ |
+| fontWeight | `500` | 太さ |
+| italic | `false` | 斜体 |
+| strike | `false` | 取り消し線 |
+| color | `"#1D1B26"` | 文字の色 |
+| align | `"left"` | 左右の揃え：left / center / right |
+| vAlign | `"top"` | 上下の位置（図形の中の文字）：top / middle / bottom |
+| lineHeight | `1.5` | 行の高さ（文字の大きさに対する倍率） |
+
+## 書体
+
+| family | 種類 | 太さ |
+|---|---|---|
+| Zen Kaku Gothic New | ゴシック | 400, 500, 700, 900 |
+| Noto Sans JP | ゴシック | 400, 500, 700, 900 |
+| BIZ UDPGothic | ゴシック | 400, 700 |
+| M PLUS Rounded 1c | 丸ゴシック | 400, 500, 700, 900 |
+| Zen Maru Gothic | 丸ゴシック | 400, 500, 700, 900 |
+| Noto Serif JP | 明朝 | 400, 500, 700, 900 |
+| Shippori Mincho | 明朝 | 400, 500, 700, 800 |
+| Zen Old Mincho | 明朝 | 400, 500, 700, 900 |
+| Dela Gothic One | デザイン | 400 |
+| RocknRoll One | デザイン | 400 |
+| Yusei Magic | デザイン | 400 |
+| DotGothic16 | デザイン | 400 |
+| Inter | 欧文 | 400, 500, 600, 700, 800, 900 |
+| JetBrains Mono | 等幅 | 400, 500, 700 |
+
+## 色
+
+- 基本：ink #1D1B26、muted #7B7887、accent #6E56CF、soft #F3F0FF、pink #F0457A、white #FFFFFF
+- 色見本：#1D1B26 #7B7887 #D9D7E0 #FFFFFF #6E56CF #F3F0FF #F0457A #FFE4EC #F5B94E #4FC48B #3B82F6 transparent
+- グラフの系列色（順に使う）：#6E56CF #F0457A #F5B94E #4FC48B #3B82F6 #A99BEB #7B7887
+
+## 組み方のこつ
+
+- 余白は左右 132。小見出し（ラベル）を y=120、題を y=190 前後に置き、本文は y=400 前後から。
+- 組み込みのテンプレートで使っている文字の大きさ：
+  - 24: "01"（Inter 700）
+  - 26: "PROJECT NAME"（Inter 700）
+  - 28: "所属"（Zen Kaku Gothic New 700）
+  - 30: "短い説明を書く。"（Zen Kaku Gothic New 500）
+  - 36: "会社名・チーム名"（Zen Kaku Gothic New 500）
+  - 40: "サブタイトル・発表者名・日付"（Zen Kaku Gothic New 500）
+  - 44: "これまで"（Zen Kaku Gothic New 700）
+  - 48: "01"（Inter 700）
+  - 64: "コードで説明する"（Zen Kaku Gothic New 700）
+  - 72: "お品書き"（Zen Kaku Gothic New 700）
+  - 96: "名前"（Zen Kaku Gothic New 900）
+  - 120: "タイトル"（Zen Kaku Gothic New 900）
+  - 200: "01"（Inter 700）
+  - 280: "87%"（Inter 700）
+  - 300: "夢は"（Zen Kaku Gothic New 900）
+- 1枚に言いたいことは1つ。本文は 36 前後で 5 行まで。
+
+## 例
+
+```json
+{"title":"チームの開発体制を見直す","slideNumbers":true,"slides":[
+{"background":"#F3F0FF","notes":"自己紹介は短く。","objects":[
+{"type":"text","text":"2026 Q1 振り返り","fontFamily":"Inter","fontSize":26,"fontWeight":700,"color":"#6E56CF"},
+{"type":"rect","y":340,"w":96,"h":10,"fill":"#6E56CF","radius":5},
+{"type":"text","y":390,"text":"チームの開発体制を\n見直す","fontSize":110,"fontWeight":900,"lineHeight":1.2},
+{"type":"text","y":760,"text":"開発チーム ・ 2026年4月","fontSize":40,"color":"#7B7887"}
+]},
+{"objects":[
+{"type":"text","text":"01 — 課題","fontFamily":"Inter","fontSize":26,"fontWeight":700,"color":"#6E56CF"},
+{"type":"text","text":"レビュー待ちが開発の半分を占めている","fontSize":64,"fontWeight":700},
+{"type":"text","y":420,"w":1000,"text":"・PR は平均 2.3 日レビューを待つ\n・大きな PR ほど待ちが長い\n・待つ間に別の作業を始めて、切り替えが増える","fontSize":36,"lineHeight":1.7},
+{"type":"ellipse","id":"wait","x":1300,"y":420,"w":360,"h":360,"fill":"#FFE4EC","text":"2.3日","fontSize":64,"color":"#F0457A"}
+]},
+{"objects":[
+{"type":"text","text":"02 — 推移","fontFamily":"Inter","fontSize":26,"fontWeight":700,"color":"#6E56CF"},
+{"type":"text","text":"月ごとのレビュー待ち時間（時間）","fontSize":56,"fontWeight":700},
+{"type":"chart","kind":"line","w":1656,"h":600,"labels":["1月","2月","3月"],"series":[{"name":"平均","values":[62,58,55]},{"name":"最長","values":[140,120,131]}],"values":true}
+]},
+{"objects":[
+{"type":"text","text":"03 — 打ち手","fontFamily":"Inter","fontSize":26,"fontWeight":700,"color":"#6E56CF"},
+{"type":"text","text":"小さく出して、すぐ見る","fontSize":64,"fontWeight":700},
+{"type":"rect","id":"small","x":132,"y":480,"w":480,"h":240,"text":"PR を小さく"},
+{"type":"rect","id":"pair","x":720,"y":480,"w":480,"h":240,"text":"ペアでレビュー"},
+{"type":"rect","id":"merge","x":1308,"y":480,"w":480,"h":240,"fill":"#6E56CF","text":"その日にマージ","color":"#FFFFFF"},
+{"type":"line","startBind":{"id":"small"},"endBind":{"id":"pair"}},
+{"type":"line","startBind":{"id":"pair"},"endBind":{"id":"merge"}},
+{"type":"table","y":800,"w":1656,"rows":[["","いま","目標"],["PR の大きさ","400 行","200 行"],["レビュー待ち","2.3 日","当日"]],"cols":[2,1,1]}
+]},
+{"objects":[
+{"type":"text","text":"04 — 決めごと","fontFamily":"Inter","fontSize":26,"fontWeight":700,"color":"#6E56CF"},
+{"type":"text","text":"CI で行数を数える","fontSize":64,"fontWeight":700},
+{"type":"code","y":380,"w":1656,"language":"yaml","code":"- name: PR の大きさを確かめる\n  run: |\n    lines=$(git diff --stat origin/main | tail -1 | awk '{print $4}')\n    test \"$lines\" -le 200"}
+]}
+]}
+```

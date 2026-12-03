@@ -1,6 +1,7 @@
 import type { Draft } from 'immer'
 import type { KsbDocument, Rect, Slide, SlideObject } from '../model/types'
-import { cloneObject, createChart, createCode, createImage, createSlide, createTable, uid } from '../model/factory'
+import { SLIDE_H, SLIDE_W } from '../model/types'
+import { UNTITLED, cloneObject, createChart, createCode, createImage, createSlide, createTable, uid } from '../model/factory'
 import { boundsOf } from '../lib/geometry'
 import { pickFiles } from '../lib/pickFiles'
 import { addAsset, commit, currentSlide, showToast, useEditor, type Tool } from './store'
@@ -36,9 +37,10 @@ export const toggleSelect = (id: string) => {
 export const selectAll = () => select(currentSlide().objects.map((o) => o.id))
 export const clearSelection = () => set({ selection: [], editing: null })
 export const setTool = (tool: Tool) => set({ tool, editing: null })
+export const closeModal = () => set({ modal: null })
 export const startEditing = (id: string, cell: [number, number] | null = null) => {
   const obj = currentSlide().objects.find((o) => o.id === id)
-  if (obj?.type === 'chart') return set({ dataEditorId: id, selection: [id] })
+  if (obj?.type === 'chart') return set({ modal: { kind: 'chart', id }, selection: [id] })
   set({ editing: { id, cell: obj?.type === 'table' ? (cell ?? [0, 0]) : null }, selection: [id] })
 }
 
@@ -143,12 +145,10 @@ export type AlignKind = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bott
 export const align = (kind: AlignKind) => {
   const objs = selectedObjects()
   if (!objs.length) return
-  const { doc } = get()
   // 1つ（または1グループ）ならスライドに、複数なら選択範囲に揃える
-  const groups = new Set(objs.map((o) => o.groupId ?? o.id))
-  const target: Rect = groups.size === 1 ? { x: 0, y: 0, w: doc.width, h: doc.height } : boundsOf(objs)
+  const moveAsOne = new Set(objs.map((o) => o.groupId ?? o.id)).size === 1
   const box = boundsOf(objs)
-  const moveAsOne = groups.size === 1
+  const target: Rect = moveAsOne ? { x: 0, y: 0, w: SLIDE_W, h: SLIDE_H } : box
   const shift = (r: Rect) => {
     switch (kind) {
       case 'left': return { dx: target.x - r.x, dy: 0 }
@@ -208,7 +208,7 @@ export const ungroupSelection = () =>
     delete o.groupId
   })
 
-export type LayerMove = 'front' | 'forward' | 'backward' | 'back'
+type LayerMove = 'front' | 'forward' | 'backward' | 'back'
 
 export const moveLayer = (kind: LayerMove) => {
   const sel = new Set(get().selection)
@@ -292,7 +292,7 @@ export const updateSlide = (fn: (s: Draft<Slide>) => void, id = get().slideId) =
 
 export const setTitle = (title: string) =>
   commit((d) => {
-    d.title = title.trim() || '無題のスライド'
+    d.title = title.trim() || UNTITLED
   })
 
 export const setSlideNumbers = (on: boolean) =>
@@ -313,17 +313,16 @@ export const readImageSize = (url: string) =>
 export const addImageFiles = async (files: File[], at?: { x: number; y: number }) => {
   const images = files.filter((f) => f.type.startsWith('image/'))
   if (!images.length) return
-  const { doc } = get()
   const objs: SlideObject[] = []
   for (const [i, file] of images.entries()) {
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    const asset = addAsset(bytes, file.type)
+    // 元のファイルが後で変わっても困らないように、中身を写しておく
+    const asset = addAsset(new Blob([await file.arrayBuffer()], { type: file.type }))
     const size = await readImageSize(asset.url).catch(() => ({ w: 800, h: 600 }))
-    const scale = Math.min(1, (doc.width * 0.6) / size.w, (doc.height * 0.6) / size.h)
+    const scale = Math.min(1, (SLIDE_W * 0.6) / size.w, (SLIDE_H * 0.6) / size.h)
     const w = Math.round(size.w * scale)
     const h = Math.round(size.h * scale)
-    const cx = at?.x ?? doc.width / 2
-    const cy = at?.y ?? doc.height / 2
+    const cx = at?.x ?? SLIDE_W / 2
+    const cy = at?.y ?? SLIDE_H / 2
     objs.push(createImage(asset.id, Math.round(cx - w / 2 + i * 24), Math.round(cy - h / 2 + i * 24), w, h))
   }
   addObjects(objs)
@@ -334,10 +333,11 @@ export const pickImages = async () => addImageFiles(await pickFiles('image/*', t
 // ── 表・グラフ・コードの挿入 ──
 
 /** スライドの中央に置く */
-const placeCenter = <T extends SlideObject>(obj: T): T => {
-  const { doc } = get()
-  return { ...obj, x: Math.round((doc.width - obj.w) / 2), y: Math.round((doc.height - obj.h) / 2) }
-}
+const placeCenter = <T extends SlideObject>(obj: T): T => ({
+  ...obj,
+  x: Math.round((SLIDE_W - obj.w) / 2),
+  y: Math.round((SLIDE_H - obj.h) / 2),
+})
 
 export const insertTable = () => addObjects([placeCenter(createTable(0, 0))])
 export const insertChart = () => addObjects([placeCenter(createChart(0, 0))])
@@ -349,33 +349,28 @@ export const insertCode = () => {
 
 // ── 表の行と列 ──
 
-export const addTableRow = (id: string, at?: number) =>
+export const addTableRow = (id: string) =>
   updateOne(id, 'table', (t) => {
-    const i = at ?? t.rows.length
-    t.rows.splice(i, 0, t.cols.map(() => ''))
+    t.rows.push(t.cols.map(() => ''))
   })
 
-export const removeTableRow = (id: string, at?: number) =>
+export const removeTableRow = (id: string) =>
   updateOne(id, 'table', (t) => {
-    if (t.rows.length <= 1) return
-    t.rows.splice(at ?? t.rows.length - 1, 1)
+    if (t.rows.length > 1) t.rows.pop()
   })
 
-export const addTableCol = (id: string, at?: number) =>
+export const addTableCol = (id: string) =>
   updateOne(id, 'table', (t) => {
-    const i = at ?? t.cols.length
     const n = t.cols.length + 1
     // 既存の列を少しずつ狭めて、新しい列に平均の幅を割り当てる
-    t.cols = t.cols.map((c) => (c * (n - 1)) / n)
-    t.cols.splice(i, 0, 1 / n)
-    t.rows.forEach((r, ri) => r.splice(i, 0, ri === 0 && t.header ? `見出し${n}` : ''))
+    t.cols = [...t.cols.map((c) => (c * (n - 1)) / n), 1 / n]
+    t.rows.forEach((r, ri) => r.push(ri === 0 && t.header ? `見出し${n}` : ''))
   })
 
-export const removeTableCol = (id: string, at?: number) =>
+export const removeTableCol = (id: string) =>
   updateOne(id, 'table', (t) => {
     if (t.cols.length <= 1) return
-    const i = at ?? t.cols.length - 1
-    const [gone] = t.cols.splice(i, 1)
+    const gone = t.cols.pop()!
     t.cols = t.cols.map((c) => c / (1 - gone))
-    t.rows.forEach((r) => r.splice(i, 1))
+    t.rows.forEach((r) => r.pop())
   })

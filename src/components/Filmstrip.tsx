@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { SLIDE_W } from '../model/types'
-import { useEditor } from '../store/store'
+import { clampZoom, useEditor } from '../store/store'
 import { deleteSlide, duplicateSlide, goToSlide, moveSlide } from '../store/actions'
 import { SlideView } from './SlideView'
 import { Icon } from './Icon'
+import { focusOnMount } from '../lib/focus'
 
 const THUMB_W = 116
 
@@ -20,14 +21,26 @@ export function Filmstrip() {
   }, [currentId])
 
   const endDrag = () => {
-    if (dragFrom !== null && dropAt !== null) moveSlide(dragFrom, dropAt > dragFrom ? dropAt - 1 : dropAt)
     setDragFrom(null)
     setDropAt(null)
+  }
+  // 並べ替えるのは一覧の上で離したときだけ。外で離すか Esc で取り消すと dragend だけが来る
+  const drop = () => {
+    if (dragFrom !== null && dropAt !== null) moveSlide(dragFrom, dropAt > dragFrom ? dropAt - 1 : dropAt)
+    endDrag()
   }
 
   return (
     <div className="float film" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="film-list" ref={listRef}>
+      <div
+        className="film-list"
+        ref={listRef}
+        onDragOver={(e) => dragFrom !== null && e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault()
+          drop()
+        }}
+      >
         {slides.map((slide, i) => (
           <div
             key={slide.id}
@@ -40,13 +53,8 @@ export function Filmstrip() {
             }}
             onDragOver={(e) => {
               if (dragFrom === null) return
-              e.preventDefault()
               const r = e.currentTarget.getBoundingClientRect()
               setDropAt(e.clientX < r.left + r.width / 2 ? i : i + 1)
-            }}
-            onDrop={(e) => {
-              e.preventDefault()
-              endDrag()
             }}
             onDragEnd={endDrag}
           >
@@ -65,16 +73,12 @@ export function Filmstrip() {
           </div>
         ))}
       </div>
-      <button className="add" onClick={() => useEditor.setState({ layoutPicker: true })} title="スライドを追加">
+      <button className="add" onClick={() => useEditor.setState({ modal: { kind: 'layouts' } })} title="スライドを追加">
         <Icon name="plus" />
       </button>
     </div>
   )
 }
-
-const ZOOM_MIN = 0.1
-const ZOOM_MAX = 4
-const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
 
 /** 「120」「120%」「１２０％」などを倍率に。読めなければ null */
 const parsePercent = (text: string) => {
@@ -100,7 +104,7 @@ export function ZoomControl() {
           className="zoom-value zoom-input"
           aria-label="表示倍率（%）"
           defaultValue={String(Math.round(scale * 100))}
-          autoFocus
+          ref={focusOnMount}
           onFocus={(e) => {
             cancelled.current = false
             e.target.select()
