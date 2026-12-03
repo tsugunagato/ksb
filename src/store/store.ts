@@ -169,9 +169,8 @@ export const loadDocument = (doc: KsbDocument, assets: Record<string, Asset>, fi
   })
 }
 
-export const addAsset = (bytes: Uint8Array, mime: string, id = crypto.randomUUID()): Asset => {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }))
-  const asset: Asset = { id, mime, bytes, url }
+export const addAsset = (blob: Blob, id = crypto.randomUUID()): Asset => {
+  const asset: Asset = { id, blob, url: URL.createObjectURL(blob) }
   set({ assets: { ...get().assets, [id]: asset } })
   return asset
 }

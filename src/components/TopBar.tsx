@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { isDirty, redo, undo, useEditor } from '../store/store'
 import { setTitle } from '../store/actions'
-import { newDocument, openWithPicker, save, saveAs } from '../store/fileActions'
+import { exportJson, newDocument, openWithPicker, save, saveAs } from '../store/fileActions'
 import { exportPdf, startPresentation } from '../store/presentation'
 import { currentTheme, toggleTheme } from '../lib/theme'
 import { Icon } from './Icon'
 import { PillButton } from './PillButton'
+
+/** 関数を毎回作り直すと、描き直すたびにフォーカスが戻ってしまう */
+const focusOnMount = (el: HTMLElement | null) => el?.focus()
 
 const MOD = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl+'
 
@@ -25,7 +28,7 @@ function FilePill() {
           <input
             className="title-input"
             defaultValue={title}
-            autoFocus
+            ref={focusOnMount}
             onFocus={(e) => e.target.select()}
             onBlur={(e) => {
               setTitle(e.target.value)
@@ -81,6 +84,7 @@ function FileMenu({ onClose }: { onClose: () => void }) {
       <div className="menu-sep" />
       {item('PDFに書き出し', 'pdf', exportPdf, `${MOD}P`)}
       {item('PowerPointに書き出し…', 'pptx', () => useEditor.setState({ pptxDialog: true }))}
+      {item('JSONに書き出し（AI用）', 'code', exportJson)}
     </div>
   )
 }

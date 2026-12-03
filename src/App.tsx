@@ -13,7 +13,7 @@ import { ChartDataEditor } from './components/ChartDataEditor'
 import { LayoutPicker } from './components/LayoutPicker'
 import { PptxExportDialog } from './components/PptxExportDialog'
 
-/** キャンバス以外に落とされたファイル：.ksb なら開き、画像なら中央に置く */
+/** キャンバス以外に落とされたファイル：.ksb か .json なら開き、画像なら中央に置く */
 const useFileDrop = () =>
   useEffect(() => {
     const over = (e: DragEvent) => {
@@ -23,7 +23,7 @@ const useFileDrop = () =>
       const files = [...(e.dataTransfer?.files ?? [])]
       if (!files.length) return
       e.preventDefault()
-      const ksb = files.find((f) => f.name.toLowerCase().endsWith('.ksb'))
+      const ksb = files.find((f) => /\.(ksb|json)$/i.test(f.name))
       if (ksb) openFile(ksb)
       else addImageFiles(files)
     }

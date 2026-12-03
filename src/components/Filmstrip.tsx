@@ -5,6 +5,9 @@ import { deleteSlide, duplicateSlide, goToSlide, moveSlide } from '../store/acti
 import { SlideView } from './SlideView'
 import { Icon } from './Icon'
 
+/** 関数を毎回作り直すと、描き直すたびにフォーカスが戻ってしまう */
+const focusOnMount = (el: HTMLElement | null) => el?.focus()
+
 const THUMB_W = 116
 
 export function Filmstrip() {
@@ -100,7 +103,7 @@ export function ZoomControl() {
           className="zoom-value zoom-input"
           aria-label="表示倍率（%）"
           defaultValue={String(Math.round(scale * 100))}
-          autoFocus
+          ref={focusOnMount}
           onFocus={(e) => {
             cancelled.current = false
             e.target.select()

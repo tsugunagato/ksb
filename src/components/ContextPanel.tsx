@@ -106,7 +106,7 @@ function Swatches({ value, onPick, allowTransparent = true }: { value: string; o
       ))}
       <label className="swatch more" title="ほかの色">
         <Icon name="plus" size={14} />
-        <input type="color" value={value.startsWith('#') ? value : '#000000'} onChange={(e) => onPick(e.target.value)} />
+        <input type="color" aria-label="ほかの色" value={value.startsWith('#') ? value : '#000000'} onChange={(e) => onPick(e.target.value)} />
       </label>
     </div>
   )
@@ -415,8 +415,6 @@ function SlidePanel() {
   const slideNumbers = useEditor((s) => s.doc.slideNumbers)
   const index = useEditor((s) => s.doc.slides.findIndex((x) => x.id === s.slideId))
   const total = useEditor((s) => s.doc.slides.length)
-  const [notes, setNotes] = useState(slide.notes)
-  useEffect(() => setNotes(slide.notes), [slide.id, slide.notes])
 
   return (
     <>
@@ -436,12 +434,16 @@ function SlidePanel() {
         <Toggle label="スライド番号" on={slideNumbers} onChange={setSlideNumbers} />
       </Section>
       <Section title="発表者ノート">
+        {/* スライドか、元に戻すなどでノートが変わったら作り直す（前のスライドのノートを一瞬でも見せない） */}
         <textarea
+          key={`${slide.id}:${slide.notes}`}
           className="notes"
-          value={notes}
+          defaultValue={slide.notes}
           placeholder="話す内容のメモ。発表者ビューに表示されます"
-          onChange={(e) => setNotes(e.target.value)}
-          onBlur={() => notes !== slide.notes && updateSlide((s) => { s.notes = notes }, slide.id)}
+          onBlur={(e) => {
+            const notes = e.target.value
+            if (notes !== slide.notes) updateSlide((s) => { s.notes = notes }, slide.id)
+          }}
         />
       </Section>
       <Section title="スライドの操作">

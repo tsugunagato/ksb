@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import type { Asset, Slide, SlideObject, TextStyle } from '../model/types'
 import { SLIDE_H, SLIDE_W, findObject, isAutoHeight, isEditable } from '../model/types'
 import { fontCss } from '../model/fonts'
@@ -72,7 +72,8 @@ interface ObjectProps {
 /** 高さの自動計測に使う、中身が変わったかどうかの目印 */
 const contentKey = (o: SlideObject) => JSON.stringify({ ...o, x: 0, y: 0, h: 0 })
 
-function ObjectView({ obj, asset, editing, interactive }: ObjectProps) {
+/** 変わっていないオブジェクト（同じ obj）は描き直さない */
+const ObjectView = memo(function ObjectView({ obj, asset, editing, interactive }: ObjectProps) {
   const ref = useRef<HTMLDivElement>(null)
   const auto = isAutoHeight(obj)
 
@@ -163,7 +164,7 @@ function ObjectView({ obj, asset, editing, interactive }: ObjectProps) {
       {(obj.text || editing) && <div className="shape-text">{content}</div>}
     </div>
   )
-}
+})
 
 const setHeight = (id: string, h: number) =>
   patchSilently((d) => {
@@ -192,7 +193,8 @@ const slideNumberCss: CSSProperties = {
   color: SLIDE_NUMBER.color,
 }
 
-export function SlideView({ slide, scale, interactive = false, editingId = null, className }: SlideViewProps) {
+/** 変わっていないスライド（同じ slide）は描き直さない。一覧のサムネイルはドラッグ中も動かない */
+export const SlideView = memo(function SlideView({ slide, scale, interactive = false, editingId = null, className }: SlideViewProps) {
   const assets = useEditor((s) => s.assets)
   // 文書の中のスライドだけに番号を出す（テンプレートの見本には出さない）
   const number = useEditor((s) => (s.doc.slideNumbers ? s.doc.slides.findIndex((x) => x.id === slide.id) + 1 : 0))
@@ -216,4 +218,4 @@ export function SlideView({ slide, scale, interactive = false, editingId = null,
       </div>
     </div>
   )
-}
+})

@@ -1,0 +1,34 @@
+{"title":"チームの開発体制を見直す","slideNumbers":true,"slides":[
+{"background":"#F3F0FF","notes":"自己紹介は短く。","objects":[
+{"type":"text","text":"2026 Q1 振り返り","fontFamily":"Inter","fontSize":26,"fontWeight":700,"color":"#6E56CF"},
+{"type":"rect","y":340,"w":96,"h":10,"fill":"#6E56CF","radius":5},
+{"type":"text","y":390,"text":"チームの開発体制を\n見直す","fontSize":110,"fontWeight":900,"lineHeight":1.2},
+{"type":"text","y":760,"text":"開発チーム ・ 2026年4月","fontSize":40,"color":"#7B7887"}
+]},
+{"objects":[
+{"type":"text","text":"01 — 課題","fontFamily":"Inter","fontSize":26,"fontWeight":700,"color":"#6E56CF"},
+{"type":"text","text":"レビュー待ちが開発の半分を占めている","fontSize":64,"fontWeight":700},
+{"type":"text","y":420,"w":1000,"text":"・PR は平均 2.3 日レビューを待つ\n・大きな PR ほど待ちが長い\n・待つ間に別の作業を始めて、切り替えが増える","fontSize":36,"lineHeight":1.7},
+{"type":"ellipse","id":"wait","x":1300,"y":420,"w":360,"h":360,"fill":"#FFE4EC","text":"2.3日","fontSize":64,"color":"#F0457A"}
+]},
+{"objects":[
+{"type":"text","text":"02 — 推移","fontFamily":"Inter","fontSize":26,"fontWeight":700,"color":"#6E56CF"},
+{"type":"text","text":"月ごとのレビュー待ち時間（時間）","fontSize":56,"fontWeight":700},
+{"type":"chart","kind":"line","w":1656,"h":600,"labels":["1月","2月","3月"],"series":[{"name":"平均","values":[62,58,55]},{"name":"最長","values":[140,120,131]}],"values":true}
+]},
+{"objects":[
+{"type":"text","text":"03 — 打ち手","fontFamily":"Inter","fontSize":26,"fontWeight":700,"color":"#6E56CF"},
+{"type":"text","text":"小さく出して、すぐ見る","fontSize":64,"fontWeight":700},
+{"type":"rect","id":"small","x":132,"y":480,"w":480,"h":240,"text":"PR を小さく"},
+{"type":"rect","id":"pair","x":720,"y":480,"w":480,"h":240,"text":"ペアでレビュー"},
+{"type":"rect","id":"merge","x":1308,"y":480,"w":480,"h":240,"fill":"#6E56CF","text":"その日にマージ","color":"#FFFFFF"},
+{"type":"line","startBind":{"id":"small"},"endBind":{"id":"pair"}},
+{"type":"line","startBind":{"id":"pair"},"endBind":{"id":"merge"}},
+{"type":"table","y":800,"w":1656,"rows":[["","いま","目標"],["PR の大きさ","400 行","200 行"],["レビュー待ち","2.3 日","当日"]],"cols":[2,1,1]}
+]},
+{"objects":[
+{"type":"text","text":"04 — 決めごと","fontFamily":"Inter","fontSize":26,"fontWeight":700,"color":"#6E56CF"},
+{"type":"text","text":"CI で行数を数える","fontSize":64,"fontWeight":700},
+{"type":"code","y":380,"w":1656,"language":"yaml","code":"- name: PR の大きさを確かめる\n  run: |\n    lines=$(git diff --stat origin/main | tail -1 | awk '{print $4}')\n    test \"$lines\" -le 200"}
+]}
+]}

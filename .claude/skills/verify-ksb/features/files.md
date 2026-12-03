@@ -6,10 +6,10 @@ A `.ksb` is a ZIP with `manifest.json`, `document.json`, and `assets/`. The docu
 
 - `save-as`: `名前を付けて保存` uses the File System Access picker where available, otherwise a download.
 - `save`: `保存` writes back to the same file handle, or falls back to save-as.
-- `open`: `開く` uses the picker where available, otherwise `<input type=file>`.
+- `open`: `開く` uses the picker where available, otherwise `<input type=file>`. It accepts `.ksb` and `.json` (see [ai-authoring.md](ai-authoring.md)), as does dropping a file on the window.
 - `new`: `新規作成` starts a blank one-slide document.
 - `discard-guard`: replacing a document with unsaved edits asks first. An untouched new, opened, or sample document does not ask.
-- `autosave`: the document plus its file name and handle are written to IndexedDB 600 ms after the last change, or at once when the page is hidden or unloaded (`visibilitychange` → hidden, `pagehide`), so an edit made just before closing or reloading is kept.
+- `autosave`: the document plus its file name and handle are written to IndexedDB (`ksb:autosave`) 600 ms after the last change, or at once when the page is hidden or unloaded (`visibilitychange` → hidden, `pagehide`), so an edit made just before closing or reloading is kept. Each picture is written once under `ksb:asset:<id>` in the same transaction, and deleted when no slide uses it.
 - `pptx-export`: `PowerPointに書き出し…` opens a dialog (role `dialog`, name `PowerPointに書き出し`) with two radios: `どのPCでも同じに見えるフォント` (`system`: each font becomes the face of its kind in `FONT_KINDS`, `src/model/fonts.ts`: gothic, rounded, display and latin fonts become Yu Gothic, mincho fonts Yu Mincho, JetBrains Mono Consolas) and `ksb と同じフォント` (`ksb`: the family names stay). The first export offers `system`; afterwards the dialog offers the last choice (localStorage `ksb:pptx-fonts`). `書き出す` downloads `<title>.pptx` built by `src/lib/pptx.ts` (pptxgenjs, loaded on demand). Every object becomes a native, editable PowerPoint object: text and shapes as text boxes, lines with arrow or dot ends, tables, charts (bar, line, pie, doughnut), code blocks as one rounded box with colored runs, images as pictures. Backgrounds and notes come along, text keeps italic (`i="1"`) and strikethrough (`strike="sngStrike"`), and with スライド番号 on every slide gets a slide-number field. Groups are flattened, and line-to-shape attachments are dropped (positions stay). Exporting does not change the saved or dirty state.
 
 ## How to get to it (user POV)

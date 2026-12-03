@@ -15,6 +15,7 @@ One file per user-facing feature. Each says how a user reaches it, which journey
 | Fonts, italic, strikethrough, line spacing, old documents | [text-style.md](text-style.md) | `text-style`, `old-document` |
 | Slide numbers | [slide-numbers.md](slide-numbers.md) | `slide-numbers` |
 | Templates (the `スライドを追加` picker) | [templates.md](templates.md) | `templates` |
+| Decks written by an AI: JSON open and drop, `#doc=` links, JSON export, `window.ksb` | [ai-authoring.md](ai-authoring.md) | `ai-json-open`, `ai-json-drop`, `doc-link`, `json-roundtrip`, `ksb-api` |
 
 Not driven yet. Add a journey before claiming these work:
 

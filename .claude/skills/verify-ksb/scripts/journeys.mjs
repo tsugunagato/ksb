@@ -64,7 +64,7 @@ const imageInfos = (page) =>
       const data = await new Promise((resolve) => {
         const r = new FileReader()
         r.onload = () => resolve(r.result)
-        r.readAsDataURL(new Blob([a.bytes], { type: a.mime }))
+        r.readAsDataURL(a.blob)
       })
       const img = new Image()
       img.src = a.url
@@ -103,6 +103,53 @@ const legacyKsb = () => {
   const manifest = { format: 'ksb', version: 1, assets: [] }
   return { doc, bytes: zipSync({ 'manifest.json': strToU8(JSON.stringify(manifest)), 'document.json': strToU8(JSON.stringify(doc)) }) }
 }
+// ── AI が書く JSON ──
+const AI_DECK = fileURLToPath(new URL('../fixtures/ai-deck.json', import.meta.url))
+const LLMS = fileURLToPath(new URL('../../../../public/llms.txt', import.meta.url))
+const SITE = 'https://tsugunagato.github.io/ksb/'
+/** Key-order-independent JSON, for "same document" checks. */
+const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x))
+/** Build a #doc= link with the exact snippet llms.txt gives to AIs (js or python), pointed at the harness origin. */
+const docLink = async (page, deck, lang = 'js') => {
+  const code = readFileSync(LLMS, 'utf8').match(new RegExp('```' + lang + '\\n([\\s\\S]*?)```'))[1]
+  const url = lang === 'js'
+    ? await new (async () => {}).constructor('deck', `${code}\nreturn url`)(deck)
+    : execFileSync('python3', ['-c', `import json, sys\ndeck = json.load(sys.stdin)\n${code}\nprint(url)`], { input: JSON.stringify(deck) }).toString().trim()
+  return url.replace(SITE, new URL('/', page.url()).href)
+}
+const toastText = (page) => page.locator('.toast').textContent()
+const openMenu = async (page, label) => {
+  await page.getByRole('button', { name: 'ファイル', exact: true }).click()
+  return page.locator('.menu-item', { hasText: label })
+}
+/** Check the fixture deck as the parser should lay it out. */
+const checkAiDeck = (expect, doc, where) => {
+  const [s1, s2, s3, s4] = doc.slides
+  expect(doc.slides.length === 5 && doc.title === 'チームの開発体制を見直す' && doc.slideNumbers === true, `${where}: 5 slides, title and slide numbers from the JSON`)
+  const kicker = s1.objects[0]
+  expect(kicker.x === 132 && kicker.y === 120 && kicker.w === 1656 && kicker.style.fontFamily === 'Inter' && kicker.style.lineHeight === 1.5, `${where}: omitted x/y/w/lineHeight take the defaults (${kicker.x},${kicker.y} w${kicker.w})`)
+  expect(s1.background === '#F3F0FF' && s2.background === '#FFFFFF' && s1.notes === '自己紹介は短く。', `${where}: background and notes, defaults where omitted`)
+  const [, title, body] = s2.objects
+  expect(title.y === 120 + Math.round(26 * 1.5) + 40 && body.y === 420, `${where}: y omitted → below the previous object, 40 apart (title y ${title.y})`)
+  const shape = s4.objects.find((o) => o.id === 'small')
+  expect(shape.style.align === 'center' && shape.style.fontWeight === 700 && shape.radius === 24, `${where}: a rect gets the rect defaults (centered bold text, radius 24)`)
+  const arrows = s4.objects.filter((o) => o.type === 'line')
+  const pair = s4.objects.find((o) => o.id === 'pair')
+  expect(arrows.length === 2 && arrows.every((l) => l.startBind && l.endBind) && onSideMid(ends(arrows[0]).x1, ends(arrows[0]).y1, shape) && onSideMid(ends(arrows[0]).x2, ends(arrows[0]).y2, pair), `${where}: arrows bound by id start and end on the shapes' sides`)
+  const chart = s3.objects.find((o) => o.type === 'chart')
+  expect(chart.series[1].color === '#F0457A' && chart.style.fontFamily === 'Inter', `${where}: chart series colors and style from the chart defaults`)
+  const table = s4.objects.find((o) => o.type === 'table')
+  expect(Math.abs(table.cols[0] - 0.5) < 1e-9 && table.header === true, `${where}: table cols 2:1:1 normalized to ${table.cols.map((c) => c.toFixed(2))}`)
+}
+const shotAll = async (page, shot, n, prefix) => {
+  for (let i = 1; i <= n; i++) {
+    await goSlide(page, i)
+    // the notes panel syncs to the slide one frame late (useEffect); let it settle before the picture
+    await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))))
+    await shot(`${prefix}-${i}`)
+  }
+}
+
 const cards = (st) => objectsOf(st).filter((o) => o.type === 'rect' && o.w === 520)
 const ends = (l) => ({
   x1: l.flipX ? l.x + l.w : l.x,
@@ -641,6 +688,139 @@ export const JOURNEYS = {
       }
       check(file, 'system', `--thumbs=${thumbs}`)
       check(ksbFile, 'ksb')
+    },
+  },
+
+  'ai-json-open': {
+    about: 'open an AI-written JSON (few fields, no ids) through 開く: five slides laid out with the defaults, no corrections, not marked unsaved',
+    options: { noFsAccess: true },
+    async run({ page, expect, shot }) {
+      const chooser = await fileChooser(page, async () => (await openMenu(page, '開く')).click())
+      await chooser.setFiles(AI_DECK)
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 5)
+      checkAiDeck(expect, (await state(page)).doc, 'opened JSON')
+      const toast = await toastText(page)
+      expect(toast.includes('を開きました') && !toast.includes('直しました'), `toast: ${toast}`)
+      expect(!(await page.locator('.file-meta').textContent()).includes('未保存'), 'a freshly opened JSON is not unsaved')
+      await shotAll(page, shot, 5, 'ai-deck')
+    },
+  },
+
+  'ai-json-drop': {
+    about: 'drop a tiny hand-written JSON (with mistakes) on the canvas: it opens, the mistakes are fixed and reported in the toast',
+    async run({ page, expect, shot }) {
+      const json = JSON.stringify({ slides: [{ objects: [
+        { type: 'text', text: '落としたJSON', fontSize: 96, fontWeight: 900 },
+        { type: 'text', text: '本文', fontFamily: 'Comic Sans' },
+        { type: 'star' },
+        { type: 'chart', labels: ['A', 'B', 'C'], series: [{ name: '売上', values: [3, 5] }] },
+      ] }] })
+      const dt = await page.evaluateHandle((text) => {
+        const d = new DataTransfer()
+        d.items.add(new File([text], 'メモ.json', { type: 'application/json' }))
+        return d
+      }, json)
+      await page.locator('.canvas').dispatchEvent('drop', { dataTransfer: dt })
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 1)
+      const { doc } = await state(page)
+      const [title, body, chart] = doc.slides[0].objects
+      expect(doc.title === 'メモ' && doc.slides[0].objects.length === 3, `title from the file name, the unknown type dropped (${doc.title}, ${doc.slides[0].objects.length} objects)`)
+      expect(title.y === 120 && body.y === 120 + 96 * 1.5 + 40 && body.style.fontFamily === 'Zen Kaku Gothic New', `flowed below the title (y ${body.y}); unknown font replaced by the default`)
+      expect(JSON.stringify(chart.series[0].values) === '[3,5,0]', `chart values padded to the labels (${chart.series[0].values})`)
+      const toast = await toastText(page)
+      expect(toast.includes('3件を直しました'), `toast reports the fixes: ${toast}`)
+      await shot('dropped')
+    },
+  },
+
+  'doc-link': {
+    about: 'open a #doc= link built with the llms.txt JS snippet: deck appears, hash cleared, survives reload; a Python-built link pasted over unsaved edits asks first',
+    async run({ page, expect, shot }) {
+      const deck = JSON.parse(readFileSync(AI_DECK, 'utf8'))
+      const link = await docLink(page, deck)
+      await page.goto('about:blank')
+      await page.goto(link)
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 5)
+      checkAiDeck(expect, (await state(page)).doc, 'link')
+      expect((await page.evaluate(() => location.hash)) === '', 'the hash is cleared after loading')
+      await shot('from-link')
+      await page.waitForTimeout(800)
+      await page.reload()
+      await page.locator('.canvas').waitFor()
+      expect((await state(page)).doc.slides.length === 5, 'reload keeps the linked deck (autosaved, not reloaded from the link)')
+
+      await page.getByRole('button', { name: '表を挿入', exact: true }).click()
+      await page.keyboard.press('Escape')
+      page.removeAllListeners('dialog')
+      const prompts = []
+      page.on('dialog', (d) => {
+        prompts.push(d.message())
+        d.accept()
+      })
+      const pyLink = await docLink(page, { title: 'Python で作った', slides: [{ objects: [{ type: 'text', text: 'pythonから' }] }] }, 'python')
+      await page.evaluate((h) => (location.hash = h), new URL(pyLink).hash)
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 1)
+      expect(prompts.length === 1 && prompts[0].includes('保存していない変更'), `unsaved edits ask before the link replaces them (${JSON.stringify(prompts)})`)
+      expect((await state(page)).doc.title === 'Python で作った' && (await page.evaluate(() => location.hash)) === '', 'the pasted link (hashchange) opened and was cleared')
+    },
+  },
+
+  'json-roundtrip': {
+    about: 'add a picture, export with JSONに書き出し（AI用）, start a new document, open the JSON: the same document and picture come back',
+    options: { noFsAccess: true },
+    async run({ page, expect, shot, dir }) {
+      const png = join(dir, 'pixel.png')
+      writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGP4z8AAQQxwFgBB0gX7h/C5SAAAAABJRU5ErkJggg==', 'base64'))
+      await page.mouse.click(...(await toScreen(page, 60, 60)))
+      await (await fileChooser(page, () => page.keyboard.press('i'))).setFiles(png)
+      await page.waitForFunction(() => document.querySelector('.canvas img') !== null)
+      await page.getByRole('button', { name: 'グラフを挿入', exact: true }).click()
+      await page.keyboard.press('Escape')
+      const before = (await state(page)).doc
+      const item = await openMenu(page, 'JSONに書き出し')
+      const [download] = await Promise.all([page.waitForEvent('download'), item.click()])
+      const file = join(dir, download.suggestedFilename())
+      await download.saveAs(file)
+      const text = readFileSync(file, 'utf8')
+      const json = JSON.parse(text)
+      const img = before.slides[0].objects.find((o) => o.type === 'image')
+      expect(file.endsWith(`${before.title}.json`) && json.$schema.endsWith('/ksb.schema.json'), `downloaded ${download.suggestedFilename()} with $schema`)
+      expect(json.assets?.[img.assetId]?.startsWith('data:image/png;base64,'), 'the picture is inside as a data: URL')
+      expect(text.split('\n').length > before.slides.reduce((n, s) => n + s.objects.length, 0), 'one object per line')
+      expect(!JSON.stringify(json.slides[1].objects[0]).includes('lineHeight'), 'default values are left out')
+      page.removeAllListeners('dialog')
+      page.on('dialog', (d) => d.accept())
+      await (await openMenu(page, '新規作成')).click()
+      await (await fileChooser(page, async () => (await openMenu(page, '開く')).click())).setFiles(file)
+      await page.waitForFunction(() => document.querySelectorAll('.film .thumb').length === 2)
+      const after = (await state(page)).doc
+      expect(canon(after) === canon(before), 'reopened document equals the exported one')
+      await page.waitForFunction(() => document.querySelector('.canvas img')?.complete)
+      expect(await page.locator('.canvas img').evaluate((el) => el.naturalWidth === 3 && el.naturalHeight === 2), 'the picture shows again (3×2)')
+      await shot('reopened')
+    },
+  },
+
+  'ksb-api': {
+    about: 'window.ksb: getDocument returns the short JSON, loadDocument replaces the deck as one undoable edit and returns warnings, bad input throws',
+    async run({ page, expect, shot }) {
+      const before = (await state(page)).doc
+      const result = await page.evaluate(async () => {
+        const doc = window.ksb.getDocument()
+        doc.slides.push({ objects: [{ type: 'text', text: 'AI が足したスライド', fontSize: 72 }, { type: 'rect', rotation: 45 }] })
+        const { warnings } = await window.ksb.loadDocument(doc)
+        const err = await window.ksb.loadDocument({ slides: 'none' }).then(() => '', (e) => e.message)
+        return { docs: window.ksb.docs, keys: Object.keys(window.ksb), warnings, err }
+      })
+      expect(result.docs.endsWith('/llms.txt') && result.keys.join() === 'docs,getDocument,loadDocument', `API surface: ${result.keys}`)
+      const { doc } = await state(page)
+      expect(doc.slides.length === 3 && canon(doc.slides.slice(0, 2)) === canon(before.slides), 'loadDocument added the slide and kept the rest identical (ids too)')
+      expect(result.warnings.length === 1 && result.warnings[0].includes('rotation'), `warnings returned: ${JSON.stringify(result.warnings)}`)
+      expect(result.err.includes('slides'), `nothing usable throws: ${result.err}`)
+      await goSlide(page, 3)
+      await shot('loaded')
+      await page.keyboard.press(`${MOD}+z`)
+      expect(canon((await state(page)).doc) === canon(before), '⌘Z restores the previous deck')
     },
   },
 

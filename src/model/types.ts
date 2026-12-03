@@ -3,8 +3,17 @@ import type { FontFamily } from './fonts'
 export const SLIDE_W = 1920
 export const SLIDE_H = 1080
 
-export type TextAlign = 'left' | 'center' | 'right'
-export type VAlign = 'top' | 'middle' | 'bottom'
+// 選べる値の一覧。型はここから作り、読み込み時の確認と AI 向けの説明にも使う
+export const TEXT_ALIGNS = ['left', 'center', 'right'] as const
+export const V_ALIGNS = ['top', 'middle', 'bottom'] as const
+export const IMAGE_FITS = ['cover', 'contain'] as const
+export const CODE_THEMES = ['dark', 'light'] as const
+export const CHART_KINDS = ['bar', 'line', 'pie', 'donut'] as const
+export const LINE_ENDS = ['none', 'arrow', 'dot'] as const
+export const ANCHORS = ['n', 'e', 's', 'w', 'auto'] as const
+
+export type TextAlign = (typeof TEXT_ALIGNS)[number]
+export type VAlign = (typeof V_ALIGNS)[number]
 
 export interface TextStyle {
   fontFamily: FontFamily
@@ -48,11 +57,11 @@ export interface ShapeObject extends ObjectBase {
 export interface ImageObject extends ObjectBase {
   type: 'image'
   assetId: string
-  fit: 'cover' | 'contain'
+  fit: (typeof IMAGE_FITS)[number]
   radius: number
 }
 
-export type CodeTheme = 'dark' | 'light'
+export type CodeTheme = (typeof CODE_THEMES)[number]
 
 export interface CodeObject extends ObjectBase {
   type: 'code'
@@ -77,7 +86,7 @@ export interface TableObject extends ObjectBase {
   style: TextStyle
 }
 
-export type ChartKind = 'bar' | 'line' | 'pie' | 'donut'
+export type ChartKind = (typeof CHART_KINDS)[number]
 /** 項目ごとの割合を表すグラフ（系列ではなく項目に色を付ける） */
 export const isPieKind = (k: ChartKind) => k === 'pie' || k === 'donut'
 
@@ -97,10 +106,10 @@ export interface ChartObject extends ObjectBase {
   style: TextStyle
 }
 
-export type LineEnd = 'none' | 'arrow' | 'dot'
+export type LineEnd = (typeof LINE_ENDS)[number]
 
 /** 線の端をつなぐ位置。辺の中点か、相手の向きに合わせて自動で選ぶか */
-export type Anchor = 'n' | 'e' | 's' | 'w' | 'auto'
+export type Anchor = (typeof ANCHORS)[number]
 
 export interface LineBind {
   id: string
@@ -152,13 +161,15 @@ export const findObject = <S extends { objects: { id: string }[] }>(slides: S[],
   }
 }
 
-/** 画像などのバイナリ。文書本体とは別に持ち、.ksb の assets/ に入る */
+/** 画像。文書本体とは別に持ち、.ksb の assets/ に入る。中身は Blob のまま持つ（JS のメモリに置かない） */
 export interface Asset {
   id: string
-  mime: string
-  bytes: Uint8Array
+  blob: Blob
   url: string
 }
+
+/** 保存・読み込みで扱う画像（表示用の URL を持たない） */
+export type RawAsset = Omit<Asset, 'url'>
 
 export interface Rect {
   x: number

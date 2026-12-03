@@ -23,6 +23,8 @@ if (mutant && !MUTANTS[mutant]) {
 // this hook only fills in the extension, and swaps in one broken line when a mutant is asked for.
 registerHooks({
   resolve(specifier, context, next) {
+    // The app's React code runs on preact/compat (vite.config.ts swaps it in); the store reaches it through zustand
+    if (specifier === 'react') specifier = 'preact/compat'
     try {
       return next(specifier, context)
     } catch (e) {

@@ -1,6 +1,6 @@
 import type { KsbDocument } from '../model/types'
 import { hasStyle } from '../model/types'
-import { CODE_FONT, FONTS, PRELOADED_FONTS, fontCss, fontOf, googleSpec, type FontFamily } from '../model/fonts'
+import { CODE_FONT, DEFAULT_FONT, FONTS, NUMBER_FONT, fontCss, fontOf, googleSpec, type FontFamily } from '../model/fonts'
 import { SLIDE_NUMBER } from '../model/factory'
 import { useEditor } from '../store/store'
 
@@ -21,7 +21,7 @@ const addStylesheet = (href: string) =>
     document.head.appendChild(link)
   })
 
-const loading = new Map<FontFamily, Promise<void>>(PRELOADED_FONTS.map((f) => [f, Promise.resolve()]))
+const loading = new Map<FontFamily, Promise<void>>()
 
 /** 書体の stylesheet を読み込む（1つの書体につき1回） */
 export const ensureFont = (family: FontFamily) => {
@@ -72,8 +72,10 @@ export const documentFontsReady = async (doc: KsbDocument) => {
   )
 }
 
-/** 文書が変わるたびに、新しく使われた書体を読み込む */
+/** 画面の文字の書体（tokens.css の --font-ui）と、文書が変わるたびに新しく使われた書体を読み込む。描画は待たせない */
 export const startFontLoading = () => {
+  ensureFont(NUMBER_FONT)
+  ensureFont(DEFAULT_FONT)
   let last: KsbDocument | null = null
   const sync = (doc: KsbDocument) => {
     if (doc === last) return

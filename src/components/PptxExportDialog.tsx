@@ -4,6 +4,9 @@ import { useEditor } from '../store/store'
 import { exportPptx } from '../store/fileActions'
 import { Icon } from './Icon'
 
+/** 関数を毎回作り直すと、描き直すたびにフォーカスが戻ってしまう */
+const focusOnMount = (el: HTMLElement | null) => el?.focus()
+
 const KEY = 'ksb:pptx-fonts'
 
 const OPTIONS: { value: PptxFonts; title: string; about: string }[] = [
@@ -80,7 +83,7 @@ function Dialog() {
           <button className="btn" onClick={close}>
             キャンセル
           </button>
-          <button className="btn primary" onClick={run} autoFocus>
+          <button className="btn primary" onClick={run} ref={focusOnMount}>
             書き出す
           </button>
         </footer>

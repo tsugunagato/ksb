@@ -9,10 +9,14 @@ import { NUMBER_FONT } from './fonts'
  * 余白は左右 132、見出しの小ラベルは y=120 にそろえている。
  */
 
-const M = 132
+/** 左右の余白 */
+export const MARGIN = 132
+/** 見出しの小ラベルの位置（いちばん上の文字） */
+export const TOP = 120
+const M = MARGIN
 const W = 1920 - M * 2
 
-const kicker = (text: string, y = 120) =>
+const kicker = (text: string, y = TOP) =>
   createText(M, y, { w: 900, h: 40, text, style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT }) })
 
 const title = (text: string, y = 190, fontSize = 72) =>

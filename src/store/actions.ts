@@ -316,8 +316,8 @@ export const addImageFiles = async (files: File[], at?: { x: number; y: number }
   const { doc } = get()
   const objs: SlideObject[] = []
   for (const [i, file] of images.entries()) {
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    const asset = addAsset(bytes, file.type)
+    // 元のファイルが後で変わっても困らないように、中身を写しておく
+    const asset = addAsset(new Blob([await file.arrayBuffer()], { type: file.type }))
     const size = await readImageSize(asset.url).catch(() => ({ w: 800, h: 600 }))
     const scale = Math.min(1, (doc.width * 0.6) / size.w, (doc.height * 0.6) / size.h)
     const w = Math.round(size.w * scale)
@@ -349,33 +349,28 @@ export const insertCode = () => {
 
 // ── 表の行と列 ──
 
-export const addTableRow = (id: string, at?: number) =>
+export const addTableRow = (id: string) =>
   updateOne(id, 'table', (t) => {
-    const i = at ?? t.rows.length
-    t.rows.splice(i, 0, t.cols.map(() => ''))
+    t.rows.push(t.cols.map(() => ''))
   })
 
-export const removeTableRow = (id: string, at?: number) =>
+export const removeTableRow = (id: string) =>
   updateOne(id, 'table', (t) => {
-    if (t.rows.length <= 1) return
-    t.rows.splice(at ?? t.rows.length - 1, 1)
+    if (t.rows.length > 1) t.rows.pop()
   })
 
-export const addTableCol = (id: string, at?: number) =>
+export const addTableCol = (id: string) =>
   updateOne(id, 'table', (t) => {
-    const i = at ?? t.cols.length
     const n = t.cols.length + 1
     // 既存の列を少しずつ狭めて、新しい列に平均の幅を割り当てる
-    t.cols = t.cols.map((c) => (c * (n - 1)) / n)
-    t.cols.splice(i, 0, 1 / n)
-    t.rows.forEach((r, ri) => r.splice(i, 0, ri === 0 && t.header ? `見出し${n}` : ''))
+    t.cols = [...t.cols.map((c) => (c * (n - 1)) / n), 1 / n]
+    t.rows.forEach((r, ri) => r.push(ri === 0 && t.header ? `見出し${n}` : ''))
   })
 
-export const removeTableCol = (id: string, at?: number) =>
+export const removeTableCol = (id: string) =>
   updateOne(id, 'table', (t) => {
     if (t.cols.length <= 1) return
-    const i = at ?? t.cols.length - 1
-    const [gone] = t.cols.splice(i, 1)
+    const gone = t.cols.pop()!
     t.cols = t.cols.map((c) => c / (1 - gone))
-    t.rows.forEach((r) => r.splice(i, 1))
+    t.rows.forEach((r) => r.pop())
   })

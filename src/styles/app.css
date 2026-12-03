@@ -199,7 +199,7 @@ button:disabled { cursor: default; opacity: .35; }
 .film {
   bottom: 16px; left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 8px; padding: 8px;
-  max-width: calc(100vw - 2 * 140px);
+  max-width: calc(100vw - 2 * 196px); /* 右下の表示倍率（幅 185px）と重ならない */
 }
 .film-list { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; }
 .thumb { position: relative; flex: none; cursor: pointer; border-radius: 7px; }

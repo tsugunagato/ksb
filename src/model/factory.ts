@@ -178,9 +178,12 @@ export const cloneObject = (o: SlideObject, dx = 0, dy = 0): SlideObject => ({
   y: o.y + dy,
 })
 
+/** 題名のない文書の題名 */
+export const UNTITLED = '無題のスライド'
+
 export const emptyDocument = (): KsbDocument => ({
   version: 1,
-  title: '無題のスライド',
+  title: UNTITLED,
   width: SLIDE_W,
   height: SLIDE_H,
   slides: [createSlide()],
@@ -218,7 +221,7 @@ export const sampleDocument = (): KsbDocument => ({
     createSlide([
       createText(132, 120, { w: 900, h: 40, text: '02 — 方針', style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: NUMBER_FONT }) }),
       createText(132, 190, { w: 1500, h: 240, text: '文章をつかんで、\nキレイに並べる', style: textStyle({ fontSize: 88, fontWeight: 700, lineHeight: 1.3 }) }),
-      ...card(132, '01', '書く', 'テキストも図も、置くだけで\n整う'),
+      ...card(132, '01', '書く', '表もグラフもコードも書ける'),
       ...card(700, '02', '並べる', '端・中央・等間隔に吸い付く'),
       ...card(1268, '03', '見せる', 'ワンクリックでそのまま発表'),
     ]),

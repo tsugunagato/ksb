@@ -1,0 +1,944 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tsugunagato.github.io/ksb/ksb.schema.json",
+  "title": "ksb の文書（AI が書く形）",
+  "description": "詳しくは https://tsugunagato.github.io/ksb/llms.txt",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "slideNumbers": {
+      "type": "boolean",
+      "default": false
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "画像の id → data: URL"
+    },
+    "slides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "background": {
+            "type": "string",
+            "default": "#FFFFFF"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "objects": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/text"
+                },
+                {
+                  "$ref": "#/$defs/rect"
+                },
+                {
+                  "$ref": "#/$defs/ellipse"
+                },
+                {
+                  "$ref": "#/$defs/image"
+                },
+                {
+                  "$ref": "#/$defs/code"
+                },
+                {
+                  "$ref": "#/$defs/table"
+                },
+                {
+                  "$ref": "#/$defs/chart"
+                },
+                {
+                  "$ref": "#/$defs/line"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "slides"
+  ],
+  "$defs": {
+    "style": {
+      "type": "object",
+      "properties": {
+        "fontFamily": {
+          "description": "書体（下の表の family）",
+          "enum": [
+            "Zen Kaku Gothic New",
+            "Noto Sans JP",
+            "BIZ UDPGothic",
+            "M PLUS Rounded 1c",
+            "Zen Maru Gothic",
+            "Noto Serif JP",
+            "Shippori Mincho",
+            "Zen Old Mincho",
+            "Dela Gothic One",
+            "RocknRoll One",
+            "Yusei Magic",
+            "DotGothic16",
+            "Inter",
+            "JetBrains Mono"
+          ]
+        },
+        "fontSize": {
+          "description": "文字の大きさ",
+          "type": "number",
+          "default": 40
+        },
+        "fontWeight": {
+          "description": "太さ",
+          "type": "number",
+          "default": 500
+        },
+        "italic": {
+          "description": "斜体",
+          "type": "boolean",
+          "default": false
+        },
+        "strike": {
+          "description": "取り消し線",
+          "type": "boolean",
+          "default": false
+        },
+        "color": {
+          "description": "文字の色",
+          "type": "string",
+          "default": "#1D1B26"
+        },
+        "align": {
+          "description": "左右の揃え",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "default": "left"
+        },
+        "vAlign": {
+          "description": "上下の位置（図形の中の文字）",
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ],
+          "default": "top"
+        },
+        "lineHeight": {
+          "description": "行の高さ（文字の大きさに対する倍率）",
+          "type": "number",
+          "default": 1.5
+        }
+      }
+    },
+    "bind": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "anchor": {
+          "enum": [
+            "n",
+            "e",
+            "s",
+            "w",
+            "auto"
+          ],
+          "default": "auto"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "text": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "ほかから指す名前（線でつなぐ相手にだけ付ければよい）"
+        },
+        "type": {
+          "const": "text"
+        },
+        "x": {
+          "description": "左端",
+          "type": "number",
+          "default": 0
+        },
+        "y": {
+          "description": "上端",
+          "type": "number",
+          "default": 0
+        },
+        "w": {
+          "description": "幅",
+          "type": "number",
+          "default": 800
+        },
+        "h": {
+          "description": "高さ",
+          "type": "number",
+          "default": 60
+        },
+        "text": {
+          "description": "文字（\\n で改行）",
+          "type": "string",
+          "default": ""
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "groupId": {
+          "description": "同じ値のものを1つのグループにする"
+        },
+        "fontFamily": {
+          "description": "書体（下の表の family）"
+        },
+        "fontSize": {
+          "description": "文字の大きさ"
+        },
+        "fontWeight": {
+          "description": "太さ"
+        },
+        "italic": {
+          "description": "斜体"
+        },
+        "strike": {
+          "description": "取り消し線"
+        },
+        "color": {
+          "description": "文字の色"
+        },
+        "align": {
+          "description": "左右の揃え",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "vAlign": {
+          "description": "上下の位置（図形の中の文字）",
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ]
+        },
+        "lineHeight": {
+          "description": "行の高さ（文字の大きさに対する倍率）"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "rect": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "ほかから指す名前（線でつなぐ相手にだけ付ければよい）"
+        },
+        "type": {
+          "const": "rect"
+        },
+        "x": {
+          "description": "左端",
+          "type": "number",
+          "default": 0
+        },
+        "y": {
+          "description": "上端",
+          "type": "number",
+          "default": 0
+        },
+        "w": {
+          "description": "幅",
+          "type": "number",
+          "default": 400
+        },
+        "h": {
+          "description": "高さ",
+          "type": "number",
+          "default": 300
+        },
+        "fill": {
+          "description": "塗りの色",
+          "type": "string",
+          "default": "#F3F0FF"
+        },
+        "stroke": {
+          "description": "線・枠線の色（図形は null で枠なし）",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "strokeWidth": {
+          "description": "線・枠線の太さ",
+          "type": "number",
+          "default": 0
+        },
+        "radius": {
+          "description": "角丸の半径",
+          "type": "number",
+          "default": 24
+        },
+        "text": {
+          "description": "文字（\\n で改行）",
+          "type": "string",
+          "default": ""
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "groupId": {
+          "description": "同じ値のものを1つのグループにする"
+        },
+        "fontFamily": {
+          "description": "書体（下の表の family）"
+        },
+        "fontSize": {
+          "description": "文字の大きさ"
+        },
+        "fontWeight": {
+          "description": "太さ"
+        },
+        "italic": {
+          "description": "斜体"
+        },
+        "strike": {
+          "description": "取り消し線"
+        },
+        "color": {
+          "description": "文字の色"
+        },
+        "align": {
+          "description": "左右の揃え",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "vAlign": {
+          "description": "上下の位置（図形の中の文字）",
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ]
+        },
+        "lineHeight": {
+          "description": "行の高さ（文字の大きさに対する倍率）"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "ellipse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "ほかから指す名前（線でつなぐ相手にだけ付ければよい）"
+        },
+        "type": {
+          "const": "ellipse"
+        },
+        "x": {
+          "description": "左端",
+          "type": "number",
+          "default": 0
+        },
+        "y": {
+          "description": "上端",
+          "type": "number",
+          "default": 0
+        },
+        "w": {
+          "description": "幅",
+          "type": "number",
+          "default": 400
+        },
+        "h": {
+          "description": "高さ",
+          "type": "number",
+          "default": 300
+        },
+        "fill": {
+          "description": "塗りの色",
+          "type": "string",
+          "default": "#F3F0FF"
+        },
+        "stroke": {
+          "description": "線・枠線の色（図形は null で枠なし）",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "strokeWidth": {
+          "description": "線・枠線の太さ",
+          "type": "number",
+          "default": 0
+        },
+        "radius": {
+          "description": "角丸の半径",
+          "type": "number",
+          "default": 0
+        },
+        "text": {
+          "description": "文字（\\n で改行）",
+          "type": "string",
+          "default": ""
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "groupId": {
+          "description": "同じ値のものを1つのグループにする"
+        },
+        "fontFamily": {
+          "description": "書体（下の表の family）"
+        },
+        "fontSize": {
+          "description": "文字の大きさ"
+        },
+        "fontWeight": {
+          "description": "太さ"
+        },
+        "italic": {
+          "description": "斜体"
+        },
+        "strike": {
+          "description": "取り消し線"
+        },
+        "color": {
+          "description": "文字の色"
+        },
+        "align": {
+          "description": "左右の揃え",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "vAlign": {
+          "description": "上下の位置（図形の中の文字）",
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ]
+        },
+        "lineHeight": {
+          "description": "行の高さ（文字の大きさに対する倍率）"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "image": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "ほかから指す名前（線でつなぐ相手にだけ付ければよい）"
+        },
+        "type": {
+          "const": "image"
+        },
+        "assetId": {
+          "description": "assets の画像の id",
+          "type": "string",
+          "default": ""
+        },
+        "x": {
+          "description": "左端",
+          "type": "number",
+          "default": 0
+        },
+        "y": {
+          "description": "上端",
+          "type": "number",
+          "default": 0
+        },
+        "w": {
+          "description": "幅",
+          "type": "number",
+          "default": 800
+        },
+        "h": {
+          "description": "高さ",
+          "type": "number",
+          "default": 600
+        },
+        "fit": {
+          "description": "cover は枠を埋める、contain は全体を見せる",
+          "enum": [
+            "cover",
+            "contain"
+          ],
+          "default": "cover"
+        },
+        "radius": {
+          "description": "角丸の半径",
+          "type": "number",
+          "default": 0
+        },
+        "groupId": {
+          "description": "同じ値のものを1つのグループにする"
+        },
+        "src": {
+          "description": "画像の data: URL か http(s) の URL（読めないと省く）"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "code": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "ほかから指す名前（線でつなぐ相手にだけ付ければよい）"
+        },
+        "type": {
+          "const": "code"
+        },
+        "x": {
+          "description": "左端",
+          "type": "number",
+          "default": 0
+        },
+        "y": {
+          "description": "上端",
+          "type": "number",
+          "default": 0
+        },
+        "w": {
+          "description": "幅",
+          "type": "number",
+          "default": 1100
+        },
+        "h": {
+          "description": "高さ",
+          "type": "number",
+          "default": 300
+        },
+        "code": {
+          "description": "コード",
+          "type": "string",
+          "default": "function greet(name) {\n  return `こんにちは、${name}`\n}"
+        },
+        "language": {
+          "description": "色分けの言語",
+          "enum": [
+            "plaintext",
+            "bash",
+            "c",
+            "cpp",
+            "csharp",
+            "css",
+            "diff",
+            "dockerfile",
+            "go",
+            "xml",
+            "java",
+            "javascript",
+            "json",
+            "kotlin",
+            "markdown",
+            "php",
+            "python",
+            "ruby",
+            "rust",
+            "sql",
+            "swift",
+            "typescript",
+            "yaml"
+          ],
+          "default": "javascript"
+        },
+        "theme": {
+          "description": "配色",
+          "enum": [
+            "dark",
+            "light"
+          ],
+          "default": "dark"
+        },
+        "fontSize": {
+          "description": "文字の大きさ"
+        },
+        "lineNumbers": {
+          "description": "行番号",
+          "type": "boolean",
+          "default": false
+        },
+        "radius": {
+          "description": "角丸の半径",
+          "type": "number",
+          "default": 20
+        },
+        "groupId": {
+          "description": "同じ値のものを1つのグループにする"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "table": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "ほかから指す名前（線でつなぐ相手にだけ付ければよい）"
+        },
+        "type": {
+          "const": "table"
+        },
+        "x": {
+          "description": "左端",
+          "type": "number",
+          "default": 0
+        },
+        "y": {
+          "description": "上端",
+          "type": "number",
+          "default": 0
+        },
+        "w": {
+          "description": "幅",
+          "type": "number",
+          "default": 1200
+        },
+        "h": {
+          "description": "高さ",
+          "type": "number",
+          "default": 320
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          }
+        },
+        "cols": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "header": {
+          "description": "1行目を見出しにする",
+          "type": "boolean",
+          "default": true
+        },
+        "headerFill": {
+          "description": "見出し行の色",
+          "type": "string",
+          "default": "#F3F0FF"
+        },
+        "lineColor": {
+          "description": "罫線の色",
+          "type": "string",
+          "default": "#D9D7E0"
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "groupId": {
+          "description": "同じ値のものを1つのグループにする"
+        },
+        "fontFamily": {
+          "description": "書体（下の表の family）"
+        },
+        "fontSize": {
+          "description": "文字の大きさ"
+        },
+        "fontWeight": {
+          "description": "太さ"
+        },
+        "italic": {
+          "description": "斜体"
+        },
+        "strike": {
+          "description": "取り消し線"
+        },
+        "color": {
+          "description": "文字の色"
+        },
+        "align": {
+          "description": "左右の揃え",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "vAlign": {
+          "description": "上下の位置（図形の中の文字）",
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ]
+        },
+        "lineHeight": {
+          "description": "行の高さ（文字の大きさに対する倍率）"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "chart": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "ほかから指す名前（線でつなぐ相手にだけ付ければよい）"
+        },
+        "type": {
+          "const": "chart"
+        },
+        "kind": {
+          "description": "グラフの種類",
+          "enum": [
+            "bar",
+            "line",
+            "pie",
+            "donut"
+          ],
+          "default": "bar"
+        },
+        "x": {
+          "description": "左端",
+          "type": "number",
+          "default": 0
+        },
+        "y": {
+          "description": "上端",
+          "type": "number",
+          "default": 0
+        },
+        "w": {
+          "description": "幅",
+          "type": "number",
+          "default": 1200
+        },
+        "h": {
+          "description": "高さ",
+          "type": "number",
+          "default": 640
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "required": [
+              "values"
+            ]
+          }
+        },
+        "legend": {
+          "description": "凡例を出す",
+          "type": "boolean",
+          "default": true
+        },
+        "values": {
+          "description": "数値を出す",
+          "type": "boolean",
+          "default": false
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "groupId": {
+          "description": "同じ値のものを1つのグループにする"
+        },
+        "fontFamily": {
+          "description": "書体（下の表の family）"
+        },
+        "fontSize": {
+          "description": "文字の大きさ"
+        },
+        "fontWeight": {
+          "description": "太さ"
+        },
+        "italic": {
+          "description": "斜体"
+        },
+        "strike": {
+          "description": "取り消し線"
+        },
+        "color": {
+          "description": "文字の色"
+        },
+        "align": {
+          "description": "左右の揃え",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "vAlign": {
+          "description": "上下の位置（図形の中の文字）",
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ]
+        },
+        "lineHeight": {
+          "description": "行の高さ（文字の大きさに対する倍率）"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "line": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "ほかから指す名前（線でつなぐ相手にだけ付ければよい）"
+        },
+        "type": {
+          "const": "line"
+        },
+        "x": {
+          "description": "左端",
+          "type": "number",
+          "default": 0
+        },
+        "y": {
+          "description": "上端",
+          "type": "number",
+          "default": 0
+        },
+        "w": {
+          "description": "幅",
+          "type": "number",
+          "default": 400
+        },
+        "h": {
+          "description": "高さ",
+          "type": "number",
+          "default": 0
+        },
+        "flipX": {
+          "description": "始点が右側",
+          "type": "boolean",
+          "default": false
+        },
+        "flipY": {
+          "description": "始点が下側",
+          "type": "boolean",
+          "default": false
+        },
+        "stroke": {
+          "description": "線・枠線の色（図形は null で枠なし）",
+          "type": "string",
+          "default": "#1D1B26"
+        },
+        "strokeWidth": {
+          "description": "線・枠線の太さ",
+          "type": "number",
+          "default": 6
+        },
+        "dashed": {
+          "description": "破線",
+          "type": "boolean",
+          "default": false
+        },
+        "start": {
+          "description": "始点の形",
+          "enum": [
+            "none",
+            "arrow",
+            "dot"
+          ],
+          "default": "none"
+        },
+        "end": {
+          "description": "終点の形",
+          "enum": [
+            "none",
+            "arrow",
+            "dot"
+          ],
+          "default": "arrow"
+        },
+        "groupId": {
+          "description": "同じ値のものを1つのグループにする"
+        },
+        "x1": {
+          "type": "number"
+        },
+        "y1": {
+          "type": "number"
+        },
+        "x2": {
+          "type": "number"
+        },
+        "y2": {
+          "type": "number"
+        },
+        "startBind": {
+          "$ref": "#/$defs/bind"
+        },
+        "endBind": {
+          "$ref": "#/$defs/bind"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    }
+  }
+}
