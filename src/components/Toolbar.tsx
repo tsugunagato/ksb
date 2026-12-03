@@ -2,13 +2,14 @@ import { useEditor, type Tool } from '../store/store'
 import { insertChart, insertCode, insertTable, pickImages, setTool } from '../store/actions'
 import { Icon, type IconName } from './Icon'
 import { PillButton } from './PillButton'
+import { TOOL_KEYS } from '../lib/shortcuts'
 
-const TOOLS: { tool: Tool; icon: IconName; label: string; key: string }[] = [
-  { tool: 'select', icon: 'cursor', label: '選択', key: 'V' },
-  { tool: 'text', icon: 'text', label: 'テキストを挿入', key: 'T' },
-  { tool: 'rect', icon: 'rect', label: '四角形を描く', key: 'R' },
-  { tool: 'ellipse', icon: 'ellipse', label: '楕円を描く', key: 'O' },
-  { tool: 'line', icon: 'line', label: '線・矢印を描く', key: 'L' },
+const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
+  { tool: 'select', icon: 'cursor', label: '選択' },
+  { tool: 'text', icon: 'text', label: 'テキストを挿入' },
+  { tool: 'rect', icon: 'rect', label: '四角形を描く' },
+  { tool: 'ellipse', icon: 'ellipse', label: '楕円を描く' },
+  { tool: 'line', icon: 'line', label: '線・矢印を描く' },
 ]
 
 const INSERTS: { icon: IconName; label: string; key?: string; run: () => unknown }[] = [
@@ -27,7 +28,7 @@ export function Toolbar() {
           key={t.tool}
           dir="right"
           label={t.label}
-          kbd={t.key}
+          kbd={TOOL_KEYS[t.tool].toUpperCase()}
           on={current === t.tool}
           aria-pressed={current === t.tool}
           onClick={() => setTool(t.tool)}

@@ -1,4 +1,4 @@
-import { currentSlide, redo, undo, useEditor } from '../store/store'
+import { currentSlide, redo, undo, useEditor, type Tool } from '../store/store'
 import {
   addImageFiles, clearSelection, closeModal, copySelection, cutSelection, deleteSelection, duplicateSelection, goToSlide,
   groupSelection, moveLayer, nudge, pasteClipboard, pickImages, selectAll, setTool, startEditing, ungroupSelection,
@@ -8,6 +8,12 @@ import { exportPdf, startPresentation } from '../store/presentation'
 import { isEditable } from '../model/types'
 
 const get = useEditor.getState
+
+/** ツールを選ぶキー。ツールバーにも出す */
+export const TOOL_KEYS: Record<Tool, string> = { select: 'v', text: 't', rect: 'r', ellipse: 'o', line: 'l' }
+
+/** 矢印キーの向き。選択があれば動かし、なければ前後のスライドへ */
+const ARROWS = new Map<string, [number, number]>([['ArrowLeft', [-1, 0]], ['ArrowRight', [1, 0]], ['ArrowUp', [0, -1]], ['ArrowDown', [0, 1]]])
 
 /** 文字の入力中や、一覧（select）を操作中。Esc や矢印はそちらに任せる */
 const isTyping = (t: EventTarget | null) =>
@@ -61,21 +67,18 @@ const onKeyDown = (e: KeyboardEvent) => {
     return
   }
 
-  const step = e.shiftKey ? 10 : 1
+  const arrow = ARROWS.get(e.key)
+  if (arrow) {
+    const [x, y] = arrow
+    const step = e.shiftKey ? 10 : 1
+    return run(() => (s.selection.length ? nudge(x * step, y * step) : stepSlide(x + y)))
+  }
   switch (e.key) {
     case 'Delete':
     case 'Backspace':
       return run(deleteSelection)
     case 'Escape':
       return run(() => (s.tool !== 'select' ? setTool('select') : clearSelection()))
-    case 'ArrowLeft':
-      return run(() => (s.selection.length ? nudge(-step, 0) : stepSlide(-1)))
-    case 'ArrowRight':
-      return run(() => (s.selection.length ? nudge(step, 0) : stepSlide(1)))
-    case 'ArrowUp':
-      return run(() => (s.selection.length ? nudge(0, -step) : stepSlide(-1)))
-    case 'ArrowDown':
-      return run(() => (s.selection.length ? nudge(0, step) : stepSlide(1)))
     case 'Enter': {
       const only = s.selection.length === 1 && currentSlide().objects.find((o) => o.id === s.selection[0])
       return only && isEditable(only) ? run(() => startEditing(only.id)) : undefined
@@ -83,14 +86,9 @@ const onKeyDown = (e: KeyboardEvent) => {
     case 'F5':
       return run(() => startPresentation('fullscreen', !e.shiftKey))
   }
-  switch (k) {
-    case 'v': return run(() => setTool('select'))
-    case 't': return run(() => setTool('text'))
-    case 'r': return run(() => setTool('rect'))
-    case 'o': return run(() => setTool('ellipse'))
-    case 'l': return run(() => setTool('line'))
-    case 'i': return run(pickImages)
-  }
+  const tool = (Object.keys(TOOL_KEYS) as Tool[]).find((t) => TOOL_KEYS[t] === k)
+  if (tool) return run(() => setTool(tool))
+  if (k === 'i') return run(pickImages)
 }
 
 /** 画像の貼り付けはシステムのクリップボードから、それ以外はアプリ内のコピーから */
