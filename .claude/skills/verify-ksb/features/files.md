@@ -15,7 +15,7 @@ A `.ksb` is a ZIP with `manifest.json`, `document.json`, and `assets/`. The docu
 ## How to get to it (user POV)
 
 - Top bar → the file icon (`ファイル`) → the menu items above.
-- The status under the title reads `<name> ・ 保存済み` or `未保存の変更あり`, or `ブラウザに自動保存中` before the first save.
+- The status under the title reads `<name> ・ 保存済み` or `未保存の変更あり`, and is absent before the first save (the document is still autosaved in the browser).
 
 ## Driving it with ksb.mjs
 

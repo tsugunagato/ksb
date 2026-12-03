@@ -348,7 +348,9 @@ export const JOURNEYS = {
       const st = await state(page)
       const kinds = objectsOf(st).map((o) => (o.type === 'chart' ? `chart:${o.kind}` : o.type)).sort()
       expect(JSON.stringify(kinds) === JSON.stringify(['chart:bar', 'chart:pie', 'code', 'image', 'line', 'table']), `slide 3 holds ${kinds}`)
-      const status = await page.locator('.file-meta small').textContent()
+      // before the first save there is no status line at all
+      const fileStatus = () => page.locator('.file-meta').evaluate((el) => el.querySelector('small')?.textContent ?? '')
+      const status = await fileStatus()
 
       const SYSTEM = 'どのPCでも同じに見えるフォント'
       const KSB = 'ksb と同じフォント'
@@ -375,7 +377,7 @@ export const JOURNEYS = {
       expect((await checked()).startsWith(SYSTEM), `first export offers system fonts (${await checked()})`)
       await shot('font-choice')
       const file = await exportAs('export.pptx')
-      expect((await page.locator('.file-meta small').textContent()) === status, `export leaves the file status as it was (${status})`)
+      expect((await fileStatus()) === status, `export leaves the file status as it was (${JSON.stringify(status)})`)
 
       await openDialog()
       await dialog.getByRole('radio', { name: KSB }).click()

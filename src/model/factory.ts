@@ -197,17 +197,17 @@ export const sampleDocument = (): KsbDocument => ({
       ...createSlide([
         createShape('rect', 132, 340, 96, 10, { fill: PALETTE.accent, radius: 5 }),
         createText(132, 120, { w: 900, h: 40, text: 'KSB', style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: '"Inter", sans-serif' }) }),
-        createText(132, 390, { w: 1600, h: 300, text: 'シンプルな道具で、\n速く伝える。', style: textStyle({ fontSize: 120, fontWeight: 900, lineHeight: 1.2 }) }),
+        createText(132, 390, { w: 1600, h: 300, text: 'シンプルなスライド。\n情熱的な発表。', style: textStyle({ fontSize: 120, fontWeight: 900, lineHeight: 1.2 }) }),
         createText(132, 760, { w: 1400, h: 60, text: 'ダブルクリックで文字を編集できます', style: textStyle({ fontSize: 40, color: PALETTE.muted }) }),
       ]),
       notes: '表紙。ここに話す内容をメモできます。',
     },
     createSlide([
       createText(132, 120, { w: 900, h: 40, text: '02 — 方針', style: textStyle({ fontSize: 26, fontWeight: 700, color: PALETTE.accent, fontFamily: '"Inter", sans-serif' }) }),
-      createText(132, 190, { w: 1500, h: 240, text: '動かすと、\n自然に吸い付く。', style: textStyle({ fontSize: 88, fontWeight: 700, lineHeight: 1.3 }) }),
-      ...card(132, '01', '書く', 'テキストも図も、置くだけで整う。'),
-      ...card(700, '02', '並べる', '端・中央・等間隔に吸い付く。'),
-      ...card(1268, '03', '見せる', 'ワンクリックで、そのまま発表へ。'),
+      createText(132, 190, { w: 1500, h: 240, text: '文章をつかんで、\nキレイに並べる', style: textStyle({ fontSize: 88, fontWeight: 700, lineHeight: 1.3 }) }),
+      ...card(132, '01', '書く', 'テキストも図も、置くだけで\n整う'),
+      ...card(700, '02', '並べる', '端・中央・等間隔に吸い付く'),
+      ...card(1268, '03', '見せる', 'ワンクリックでそのまま発表'),
     ]),
   ],
 })

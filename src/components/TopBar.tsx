@@ -14,7 +14,7 @@ function FilePill() {
   const dirty = useEditor(isDirty)
   const [editing, setEditing] = useState(false)
 
-  const status = fileName ? `${fileName} ・ ${dirty ? '未保存の変更あり' : '保存済み'}` : 'ブラウザに自動保存中'
+  const status = fileName ? `${fileName} ・ ${dirty ? '未保存の変更あり' : '保存済み'}` : ''
 
   return (
     <div className="float file-pill">
@@ -40,7 +40,7 @@ function FilePill() {
             {title}
           </button>
         )}
-        <small className={dirty && fileName ? 'is-dirty' : undefined}>{status}</small>
+        {status && <small className={dirty ? 'is-dirty' : undefined}>{status}</small>}
       </div>
     </div>
   )

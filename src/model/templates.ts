@@ -35,7 +35,7 @@ export const LAYOUTS: Layout[] = [
       createSlide([
         kicker('PROJECT NAME'),
         createShape('rect', M, 340, 96, 10, { fill: PALETTE.accent, radius: 5 }),
-        createText(M, 390, { w: 1600, h: 300, text: 'タイトルを\nここに書く', style: textStyle({ fontSize: 120, fontWeight: 900, lineHeight: 1.2 }) }),
+        createText(M, 390, { w: 1600, h: 300, text: 'タイトル', style: textStyle({ fontSize: 120, fontWeight: 900, lineHeight: 1.2 }) }),
         createText(M, 760, { w: 1400, h: 60, text: 'サブタイトル・発表者名・日付', style: textStyle({ fontSize: 40, color: PALETTE.muted }) }),
       ]),
   },
@@ -69,9 +69,9 @@ export const LAYOUTS: Layout[] = [
         kicker('02 — 比較'),
         title('ふたつを並べて比べる'),
         createText(M, 420, { w: 776, h: 60, text: 'これまで', style: textStyle({ fontSize: 44, fontWeight: 700 }) }),
-        body('説明の文章。\n2〜3行に収めると読みやすい。', M, 500, 776, { color: PALETTE.muted }),
+        body('説明の文章。\n簡潔に。', M, 500, 776, { color: PALETTE.muted }),
         createText(M + 776 + 104, 420, { w: 776, h: 60, text: 'これから', style: textStyle({ fontSize: 44, fontWeight: 700, color: PALETTE.accent }) }),
-        body('説明の文章。\n2〜3行に収めると読みやすい。', M + 776 + 104, 500, 776, { color: PALETTE.muted }),
+        body('説明の文章。\n簡潔に。', M + 776 + 104, 500, 776, { color: PALETTE.muted }),
       ]),
   },
   {
@@ -103,7 +103,7 @@ export const LAYOUTS: Layout[] = [
     make: () =>
       createSlide([
         createText(M, 180, { w: 300, h: 260, text: '“', style: textStyle({ fontSize: 280, fontWeight: 700, color: PALETTE.accent, fontFamily: FONT_NUM, lineHeight: 1 }) }),
-        createText(M, 430, { w: 1500, h: 200, text: '心に残ったことばを、\nここに大きく置く。', style: textStyle({ fontSize: 72, fontWeight: 700, lineHeight: 1.45 }) }),
+        createText(M, 430, { w: 1500, h: 200, text: '大いなる力には、\n大いなる責任が伴う。', style: textStyle({ fontSize: 72, fontWeight: 700, lineHeight: 1.45 }) }),
         createText(M, 720, { w: 1200, h: 50, text: '— 名前・肩書き', style: textStyle({ fontSize: 36, color: PALETTE.muted }) }),
       ]),
   },
