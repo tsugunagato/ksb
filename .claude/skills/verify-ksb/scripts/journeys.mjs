@@ -483,10 +483,10 @@ export const JOURNEYS = {
   },
 
   'slide-numbers': {
-    about: 'turn on スライド番号 with nothing selected: numbers on the canvas, every thumbnail, the slideshow and the print (PDF) pages; off again removes them',
+    about: 'turn on すべてのスライドに付ける with nothing selected: numbers on the canvas, every thumbnail, the slideshow and the print (PDF) pages; off again removes them',
     async run({ page, expect, shot }) {
       await page.keyboard.press('Escape')
-      const toggle = page.locator('.ctx').getByRole('switch', { name: 'スライド番号' })
+      const toggle = page.locator('.ctx').getByRole('switch', { name: 'すべてのスライドに付ける' })
       expect(await toggle.getAttribute('aria-checked') === 'false', 'off by default')
       await toggle.click()
       expect((await state(page)).doc.slideNumbers === true, 'stored on the document')
@@ -521,8 +521,46 @@ export const JOURNEYS = {
       expect(JSON.stringify(await page.evaluate(() => window.__printed)) === '["1","2"]', 'print pages carry 1 and 2')
 
       await page.keyboard.press('Escape')
-      await page.locator('.ctx').getByRole('switch', { name: 'スライド番号' }).click()
+      await page.locator('.ctx').getByRole('switch', { name: 'すべてのスライドに付ける' }).click()
       expect((await page.locator('.slide-number').count()) === 0, 'turning it off removes every number')
+    },
+  },
+
+  'slide-number-hide': {
+    about: 'with slide numbers on, このスライドでは隠す on the cover removes its number but keeps the count (slide 2 still shows 2) on the canvas, thumbnails and print pages; it is saved with the slide and ⌘Z brings the number back',
+    async run({ page, expect, shot }) {
+      await page.keyboard.press('Escape')
+      const hide = page.locator('.ctx').getByRole('switch', { name: 'このスライドでは隠す' })
+      expect((await hide.count()) === 0, 'no hide switch while numbers are off')
+      await page.locator('.ctx').getByRole('switch', { name: 'すべてのスライドに付ける' }).click()
+      expect((await hide.getAttribute('aria-checked')) === 'false', 'the hide switch appears, off')
+      await hide.click()
+      const doc = (await state(page)).doc
+      expect(doc.slides[0].hideNumber === true && doc.slides[1].hideNumber === false, 'stored on the cover only')
+      expect((await page.locator('.canvas .slide-number').count()) === 0, 'the cover shows no number')
+      expect(JSON.stringify(await page.locator('.film .thumb .slide-number').allTextContents()) === '["2"]', 'thumbnails: none on the cover, 2 on slide 2')
+      expect((await hide.getAttribute('aria-checked')) === 'true', 'the switch reads on')
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+      await shot('cover-hidden')
+      await goSlide(page, 2)
+      expect((await page.locator('.canvas .slide-number').textContent()) === '2', 'slide 2 still shows 2')
+      expect((await hide.getAttribute('aria-checked')) === 'false', 'slide 2 has its own switch, off')
+
+      await page.evaluate(() => {
+        window.print = () => {
+          window.__printed = [...document.querySelectorAll('.print-page .slide-number')].map((e) => e.textContent)
+          window.dispatchEvent(new Event('afterprint'))
+        }
+      })
+      await page.keyboard.press(`${MOD}+p`)
+      await page.waitForFunction(() => window.__printed)
+      expect(JSON.stringify(await page.evaluate(() => window.__printed)) === '["2"]', 'print pages: none on the cover, 2 on slide 2')
+
+      const json = await page.evaluate(() => window.ksb.getDocument())
+      expect(json.slides[0].hideNumber === true && !('hideNumber' in json.slides[1]), 'the AI JSON writes hideNumber only where it is on')
+
+      await page.keyboard.press(`${MOD}+z`)
+      expect(JSON.stringify(await page.locator('.film .thumb .slide-number').allTextContents()) === '["1","2"]', '⌘Z brings the cover number back')
     },
   },
 
@@ -613,7 +651,7 @@ export const JOURNEYS = {
       await page.getByRole('button', { name: '斜体' }).click()
       await page.getByRole('button', { name: '取り消し線' }).click()
       await page.keyboard.press('Escape')
-      await page.locator('.ctx').getByRole('switch', { name: 'スライド番号' }).click()
+      await page.locator('.ctx').getByRole('switch', { name: 'すべてのスライドに付ける' }).click()
 
       const png = join(dir, 'pixel.png')
       writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGP4z8AAQQxwFgBB0gX7h/C5SAAAAABJRU5ErkJggg==', 'base64'))

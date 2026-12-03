@@ -433,8 +433,9 @@ function SlidePanel() {
       <Section title="背景">
         <Swatches value={slide.background} allowTransparent={false} onPick={(c) => updateSlide((s) => { s.background = c })} />
       </Section>
-      <Section title="すべてのスライド">
-        <Toggle label="スライド番号" on={slideNumbers} onChange={setSlideNumbers} />
+      <Section title="スライド番号">
+        <Toggle label="すべてのスライドに付ける" on={slideNumbers} onChange={setSlideNumbers} />
+        {slideNumbers && <Toggle label="このスライドでは隠す" on={slide.hideNumber} onChange={(v) => updateSlide((s) => { s.hideNumber = v })} />}
       </Section>
       <Section title="発表者ノート">
         {/* スライドか、元に戻すなどでノートが変わったら作り直す（前のスライドのノートを一瞬でも見せない） */}

@@ -202,8 +202,8 @@ const slideNumberCss: CSSProperties = {
 /** 変わっていないスライド（同じ slide）は描き直さない。一覧のサムネイルはドラッグ中も動かない */
 export const SlideView = memo(function SlideView({ slide, scale, interactive = false, editingId = null, className }: SlideViewProps) {
   const assets = useEditor((s) => s.assets)
-  // 文書の中のスライドだけに番号を出す（テンプレートの見本には出さない）
-  const number = useEditor((s) => (s.doc.slideNumbers ? s.doc.slides.findIndex((x) => x.id === slide.id) + 1 : 0))
+  // 文書の中のスライドだけに番号を出す（テンプレートの見本と、隠したスライドには出さない）
+  const number = useEditor((s) => (s.doc.slideNumbers && !slide.hideNumber ? s.doc.slides.findIndex((x) => x.id === slide.id) + 1 : 0))
   return (
     <div className={className ? `slide-frame ${className}` : 'slide-frame'} style={{ width: SLIDE_W * scale, height: SLIDE_H * scale }}>
       <div className="slide-surface" style={{ width: SLIDE_W, height: SLIDE_H, transform: `scale(${scale})`, background: slide.background }}>

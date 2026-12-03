@@ -196,6 +196,7 @@ export const createSlide = (objects: SlideObject[] = []): Slide => ({
   background: PALETTE.white,
   objects,
   notes: '',
+  hideNumber: false,
 })
 
 export const cloneObject = (o: SlideObject, dx: number, dy: number): SlideObject => ({

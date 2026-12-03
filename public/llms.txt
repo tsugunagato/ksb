@@ -28,9 +28,10 @@ url = "https://tsugunagato.github.io/ksb/#doc=" + base64.urlsafe_b64encode(raw).
 
 ## 文書
 
-`{ "title": "題名", "slideNumbers": false, "slides": [ { "background": "#FFFFFF", "notes": "発表者ノート", "objects": [ … ] } ] }`
+`{ "title": "題名", "slideNumbers": false, "slides": [ { "background": "#FFFFFF", "notes": "発表者ノート", "hideNumber": false, "objects": [ … ] } ] }`
 
 - スライドは 1920×1080 px、原点は左上。上の値はどれも省ける（省くと既定値）。
+- `slideNumbers` を true にすると、すべてのスライドの右下に番号が出る。表紙など番号を出さないスライドは `hideNumber: true`（数には入るので、次のスライドは 2 になる）。
 - オブジェクトは `type` だけが必須。後ろに書いたものほど前面に出る。
 - x を省くと 132（左右の余白）。y を省くと直前のオブジェクトの下に 40 空けて置く（スライドの最初は 120）。
 - text の w を省くと右の余白まで、h を省くと文字の量から見積もる（表示したときに測り直す）。
@@ -223,7 +224,7 @@ url = "https://tsugunagato.github.io/ksb/#doc=" + base64.urlsafe_b64encode(raw).
 
 ```json
 {"title":"チームの開発体制を見直す","slideNumbers":true,"slides":[
-{"background":"#F3F0FF","notes":"自己紹介は短く。","objects":[
+{"background":"#F3F0FF","notes":"自己紹介は短く。","hideNumber":true,"objects":[
 {"type":"text","text":"2026 Q1 振り返り","fontFamily":"Inter","fontSize":26,"fontWeight":700,"color":"#6E56CF"},
 {"type":"rect","y":340,"w":96,"h":10,"fill":"#6E56CF","radius":5},
 {"type":"text","y":390,"text":"チームの開発体制を\n見直す","fontSize":110,"fontWeight":900,"lineHeight":1.2},

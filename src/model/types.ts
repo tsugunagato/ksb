@@ -137,6 +137,8 @@ export interface Slide {
   background: string
   objects: SlideObject[]
   notes: string
+  /** スライド番号をこのスライドだけ出さない（表紙など）。数には入れる */
+  hideNumber: boolean
 }
 
 export interface KsbDocument {
@@ -145,7 +147,7 @@ export interface KsbDocument {
   width: number
   height: number
   slides: Slide[]
-  /** すべてのスライドの右下にページ番号を出す */
+  /** すべてのスライドの右下にページ番号を出す（hideNumber のスライドを除く） */
   slideNumbers: boolean
 }
 

@@ -34,6 +34,10 @@
           "notes": {
             "type": "string"
           },
+          "hideNumber": {
+            "type": "boolean",
+            "default": false
+          },
           "objects": {
             "type": "array",
             "items": {

@@ -16,7 +16,7 @@
 // the element kind (sp / line sp / table graphicFrame / chart graphicFrame / pic), position and size (EMU, ±1 px),
 // visible text, italic and strikethrough of text runs, table cells and cell fills, chart series, that every chart's embedded workbook has a
 // well-formed table range (pptxgenjs 4.0.1 writes ref="A1:C5'", which makes Keynote drop the chart), the slide-number
-// placeholder (present, bottom-right, exactly when the document turns slide numbers on), and the typeface of every
+// placeholder (present, bottom-right, exactly when the document turns slide numbers on and the slide does not hide its own), and the typeface of every
 // text-bearing element (with --fonts=system, no typeface outside Yu Gothic / Yu Mincho / Consolas may appear anywhere).
 // Prints a per-slide summary and exits 1 on any mismatch.
 import { registerHooks } from 'node:module'
@@ -85,6 +85,7 @@ async function sample() {
     f.createText(1460, 100, { w: 400, h: 60, text: 'しっぽり明朝', style: f.textStyle({ fontFamily: 'Shippori Mincho' }) }),
   )
   doc.slideNumbers = true
+  doc.slides[0].hideNumber = true
   doc.slides[2].background = '#F3F0FF'
   doc.slides[2].notes = 'すべての種類\n二行目'
   return { doc, images: { [img.id]: { data: `data:image/png;base64,${PIXEL_PNG}`, w: img.w, h: img.h } } }
@@ -247,7 +248,8 @@ function compare(doc, images, { slides, workbookRefs }) {
     const pairs = s.objects.map((o) => [o, expected(o, images)]).filter(([, e]) => e)
     const numbers = got.elements.filter((el) => el.kind === 'sldNum')
     const elements = got.elements.filter((el) => el.kind !== 'sldNum')
-    if (numbers.length !== (doc.slideNumbers ? 1 : 0)) fail(at, `${numbers.length} slide-number placeholders, expected ${doc.slideNumbers ? 1 : 0}`)
+    const wanted = doc.slideNumbers && !s.hideNumber ? 1 : 0
+    if (numbers.length !== wanted) fail(at, `${numbers.length} slide-number placeholders, expected ${wanted}`)
     for (const n of numbers) {
       for (const [k, v] of [['x', SLIDE_NUMBER.x], ['y', SLIDE_NUMBER.y], ['w', SLIDE_NUMBER.w], ['h', SLIDE_NUMBER.h]]) {
         if (Math.abs(n[k] - v * EMU_PER_PX) > TOL) fail(`${at} slide number`, `${k} ${(n[k] / EMU_PER_PX).toFixed(1)}px, expected ${v}px`)

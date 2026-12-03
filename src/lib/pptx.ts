@@ -390,7 +390,7 @@ export const buildPptx = (
     const slide = pptx.addSlide()
     slide.background = { color: hex(s.background) ?? 'FFFFFF' }
     for (const o of s.objects) addObject(slide, o, images, face)
-    if (doc.slideNumbers) {
+    if (doc.slideNumbers && !s.hideNumber) {
       slide.slideNumber = {
         ...box(SLIDE_NUMBER),
         fontFace: face(SLIDE_NUMBER.fontFamily),
