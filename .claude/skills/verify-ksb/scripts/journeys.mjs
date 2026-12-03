@@ -338,8 +338,8 @@ export const JOURNEYS = {
 
       const png = join(dir, 'pixel.png')
       writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGP4z8AAQQxwFgBB0gX7h/C5SAAAAABJRU5ErkJggg==', 'base64'))
-      await page.mouse.click(...(await toScreen(page, 60, 1040)))
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('i')])
+      // The I key is covered by the image journey; the toolbar button is the deterministic path here.
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle('画像（I）', { exact: true }).click()])
       await chooser.setFiles(png)
       await page.waitForFunction(() => document.querySelector('.canvas img') !== null)
       await place(page, { X: 1460, Y: 640, W: 360, H: 240 })
