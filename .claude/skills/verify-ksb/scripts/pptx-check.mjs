@@ -14,7 +14,8 @@
 //
 // It unzips the .pptx and asserts against the document: slide count, background colors, notes, and per object
 // the element kind (sp / line sp / table graphicFrame / chart graphicFrame / pic), position and size (EMU, ±1 px),
-// visible text, table cells, chart series, and the typeface of every text-bearing element (with --fonts=system,
+// visible text, table cells, chart series, that every chart's embedded workbook has a well-formed table range
+// (pptxgenjs 4.0.1 writes ref="A1:C5'", which makes Keynote drop the chart), and the typeface of every text-bearing element (with --fonts=system,
 // no typeface outside Yu Gothic / Consolas may appear anywhere). Prints a per-slide summary and exits 1 on any mismatch.
 import { registerHooks } from 'node:module'
 import { execFileSync } from 'node:child_process'
@@ -41,7 +42,7 @@ registerHooks({
 })
 
 const { default: Pptx } = await import('pptxgenjs')
-const { buildPptx, containRect } = await import('../../../../src/lib/pptx.ts')
+const { buildPptx, containRect, writePptx } = await import('../../../../src/lib/pptx.ts')
 
 const EMU_PER_PX = 6350 // 914400 EMU/in ÷ 144 px/in
 const TOL = EMU_PER_PX // ±1 px
@@ -134,7 +135,16 @@ function readPptx(bytes) {
     const notes = paras(file(`ppt/notesSlides/notesSlide${i}.xml`) ?? '').replace(/\r\n/g, '\n')
     slides.push({ allFaces: faces(xml), background: /<p:bg>[\s\S]*?<a:srgbClr val="(\w{6})"/.exec(xml)?.[1], elements, notes })
   }
-  return slides
+  // every chart's embedded workbook: the table range must be plain A1:<col><row>
+  const workbookRefs = Object.keys(zip)
+    .filter((p) => p.startsWith('ppt/embeddings/') && p.endsWith('.xlsx'))
+    .flatMap((p) => {
+      const book = unzipSync(zip[p])
+      return Object.keys(book)
+        .filter((t) => t.startsWith('xl/tables/') && t.endsWith('.xml'))
+        .map((t) => ({ part: `${p} ${t}`, ref: /<table\b[^>]*\sref="([^"]*)"/.exec(strFromU8(book[t]))?.[1] }))
+    })
+  return { slides, workbookRefs }
 }
 
 // ── what the document says the .pptx must hold ──
@@ -192,9 +202,14 @@ function expected(o, images) {
   throw new Error(`pptx-check does not know object type ${o.type}`)
 }
 
-function compare(doc, images, slides) {
+function compare(doc, images, { slides, workbookRefs }) {
   const failures = []
   const fail = (where, msg) => failures.push(`${where}: ${msg}`)
+  const charts = doc.slides.flatMap((s) => s.objects).filter((o) => o.type === 'chart').length
+  if (workbookRefs.length !== charts) fail('document', `${workbookRefs.length} chart workbook tables, expected ${charts}`)
+  for (const { part, ref } of workbookRefs) {
+    if (!/^A1:[A-Z]+[0-9]+$/.test(ref ?? '')) fail(part, `table range ${JSON.stringify(ref)} is malformed (Keynote drops the chart)`)
+  }
   if (slides.length !== doc.slides.length) fail('document', `${slides.length} slides, expected ${doc.slides.length}`)
   doc.slides.forEach((s, si) => {
     const got = slides[si]
@@ -242,7 +257,7 @@ function compare(doc, images, slides) {
 const { doc, images } = process.argv.includes('--sample')
   ? await sample()
   : { doc: readJson(arg('doc')), images: arg('images') ? readJson(arg('images')) : {} }
-const build = async (d) => buildPptx(Pptx, d, images, fonts).write({ outputType: 'uint8array' })
+const build = async (d) => writePptx(buildPptx(Pptx, d, images, fonts))
 /** Quick Look only knows macOS font names: render Office's Yu Gothic / Consolas with the Mac's YuGothic / Menlo. */
 const forQuickLook = (bytes) => {
   const zip = unzipSync(bytes)
