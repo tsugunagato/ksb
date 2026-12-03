@@ -9,7 +9,7 @@ interface CellEditorProps {
   row: number
   col: number
   initial: string
-  onResize?: () => void
+  onResize: () => void
 }
 
 /** 編集中のセル。Tab で右へ、Enter で下へ、Esc で終了 */
@@ -38,7 +38,7 @@ function CellEditor({ id, row, col, initial, onResize }: CellEditorProps) {
   return (
     <div
       ref={ref}
-      className="editable cell-editor"
+      className="editable"
       contentEditable="plaintext-only"
       suppressContentEditableWarning
       spellCheck={false}
@@ -46,7 +46,7 @@ function CellEditor({ id, row, col, initial, onResize }: CellEditorProps) {
       onDoubleClick={(e) => e.stopPropagation()}
       onInput={() => {
         latest.current = ref.current!.innerText.replace(/\n$/, '')
-        onResize?.()
+        onResize()
       }}
       onBlur={() => setCell(id, row, col, latest.current)}
       onKeyDown={(e) => {
@@ -83,7 +83,7 @@ function CellEditor({ id, row, col, initial, onResize }: CellEditorProps) {
 interface Props {
   obj: TableObject
   editing: boolean
-  onResize?: () => void
+  onResize: () => void
 }
 
 export function TableView({ obj, editing, onResize }: Props) {

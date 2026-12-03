@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { Rect, Slide } from '../model/types'
+import type { LineObject, Rect, Slide } from '../model/types'
 import { isAutoHeight, lineEnds } from '../model/types'
 import { boundsOf } from '../lib/geometry'
 import type { Guide } from '../lib/snap'
@@ -57,6 +57,16 @@ function DraftView({ draft, s }: { draft: Draft; s: number }) {
   )
 }
 
+function LineHandles({ line, s }: { line: LineObject; s: number }) {
+  const { x1, y1, x2, y2 } = lineEnds(line)
+  return (
+    <>
+      <i className={`line-handle${line.startBind ? ' is-bound' : ''}`} data-handle="p1" style={{ left: x1 * s, top: y1 * s }} />
+      <i className={`line-handle${line.endBind ? ' is-bound' : ''}`} data-handle="p2" style={{ left: x2 * s, top: y2 * s }} />
+    </>
+  )
+}
+
 /** つなごうとしている図形：枠と、辺の中点4つ（つながる点は塗りつぶす） */
 function ConnectView({ hit, s }: { hit: BindHit; s: number }) {
   return (
@@ -81,7 +91,6 @@ export function Overlay({ slide, scale: s, selection, editingId, hoverId, guides
   // 1つのグループだけを選んでいるときは、1つの物として枠を出す
   const oneGroup = selected.length > 1 && selected.every((o) => o.groupId && o.groupId === selected[0].groupId)
   const multi = selected.length > 1 && !oneGroup
-  const ends = line ? lineEnds(line) : null
 
   // 表の列の境目（左端と右端を除く）
   const colEdges = table
@@ -97,8 +106,9 @@ export function Overlay({ slide, scale: s, selection, editingId, hoverId, guides
           {handles.map((h) => (
             <i key={h} className={`handle h-${h}`} data-handle={h} />
           ))}
-          {table &&
-            colEdges.map((x, i) => <i key={i} className="col-handle" data-colhandle={i} style={{ left: x * s }} />)}
+          {colEdges.map((x, i) => (
+            <i key={i} className="col-handle" data-colhandle={i} style={{ left: x * s }} />
+          ))}
           {!editingId && (
             <span className={`size-tag${gesture ? ' is-active' : ''}`}>
               {Math.round(box.w)} × {Math.round(box.h)}
@@ -106,12 +116,7 @@ export function Overlay({ slide, scale: s, selection, editingId, hoverId, guides
           )}
         </div>
       )}
-      {ends && (
-        <>
-          <i className={`line-handle${line!.startBind ? ' is-bound' : ''}`} data-handle="p1" style={{ left: ends.x1 * s, top: ends.y1 * s }} />
-          <i className={`line-handle${line!.endBind ? ' is-bound' : ''}`} data-handle="p2" style={{ left: ends.x2 * s, top: ends.y2 * s }} />
-        </>
-      )}
+      {line && <LineHandles line={line} s={s} />}
       {guides.map((g, i) => (
         <GuideView key={i} g={g} s={s} />
       ))}

@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import type { Asset, Slide, SlideObject, TextStyle } from '../model/types'
-import { SLIDE_H, SLIDE_W, findObject, isAutoHeight, isEditable } from '../model/types'
+import { SLIDE_H, SLIDE_W, findObject, isAutoHeight } from '../model/types'
 import { fontCss } from '../model/fonts'
 import { SLIDE_NUMBER } from '../model/factory'
 import { patchSilently, useEditor } from '../store/store'
@@ -24,7 +24,7 @@ const textCss = (s: TextStyle): CSSProperties => ({
 const V_ALIGN = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } as const
 
 /** 編集中の文字。中身は DOM に任せ、React には触らせない（入力中に書き戻されないように） */
-function EditableText({ id, initial, onResize }: { id: string; initial: string; onResize?: (h: number) => void }) {
+function EditableText({ id, initial, onResize }: { id: string; initial: string; onResize: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const latest = useRef(initial)
   useLayoutEffect(() => {
@@ -51,7 +51,7 @@ function EditableText({ id, initial, onResize }: { id: string; initial: string; 
       onDoubleClick={(e) => e.stopPropagation()}
       onInput={() => {
         latest.current = ref.current!.innerText.replace(/\n$/, '')
-        onResize?.(ref.current!.parentElement!.offsetHeight)
+        onResize()
       }}
       onKeyDown={(e) => {
         e.stopPropagation()
@@ -133,7 +133,7 @@ const ObjectView = memo(function ObjectView({ obj, asset, editing, interactive }
   }
 
   const content = editing ? (
-    <EditableText id={obj.id} initial={obj.text} onResize={obj.type === 'text' ? (h) => setHeight(obj.id, h) : undefined} />
+    <EditableText id={obj.id} initial={obj.text} onResize={measure} />
   ) : obj.text ? (
     obj.text
   ) : interactive && obj.type === 'text' ? (
@@ -206,7 +206,7 @@ export const SlideView = memo(function SlideView({ slide, scale, interactive = f
             key={o.id}
             obj={o}
             asset={o.type === 'image' ? assets[o.assetId] : undefined}
-            editing={editingId === o.id && isEditable(o)}
+            editing={editingId === o.id}
             interactive={interactive}
           />
         ))}

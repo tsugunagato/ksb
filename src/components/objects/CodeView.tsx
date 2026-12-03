@@ -37,7 +37,7 @@ const TAB = '  '
 interface Props {
   obj: CodeObject
   editing: boolean
-  onResize?: () => void
+  onResize: () => void
 }
 
 /** コードブロック。編集中は、色分けした行の上に透明な textarea を重ねる */
@@ -73,7 +73,7 @@ export function CodeView({ obj, editing, onResize }: Props) {
   const update = (v: string) => {
     latest.current = v
     setDraft(v)
-    requestAnimationFrame(() => onResize?.())
+    requestAnimationFrame(() => onResize())
   }
 
   return (
