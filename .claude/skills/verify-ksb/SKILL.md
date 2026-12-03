@@ -58,7 +58,7 @@ To add a journey, use these handles from the app. Prefer them to coordinates:
 
 - **Toolbar tools:** `getByTitle('選択（V）')`, `'テキスト（T）'`, `'四角形（R）'`, `'楕円（O）'`, `'線・矢印（L）'`, or the keys `v t r o l`.
 - **Inserts:** `getByTitle('表' | 'グラフ' | 'コード' | '画像（I）', { exact: true })`. Each inserts on the current slide and selects the new object. Code blocks start in edit mode.
-- **File menu:** `getByTitle('ファイル', { exact: true })`, then `.menu-item` with text `新規作成`, `開く`, `保存`, `名前を付けて保存`, `PDFに書き出し`, `PowerPointに書き出し`.
+- **File menu:** `getByTitle('ファイル', { exact: true })`, then `.menu-item` with text `新規作成`, `開く`, `保存`, `名前を付けて保存`, `PDFに書き出し`, `PowerPointに書き出し…` (opens the font dialog; see `features/files.md`).
 - **Present:** `.play` (fullscreen show) or `getByTitle('発表者ビューで発表')`. The show is `.show` and its counter is `.show-counter` (`"1 / 2"`).
 - **Filmstrip:** `.film .thumb` (nth = slide), `getByTitle('スライドを追加')` opens the layout picker.
 - **Context panel** for the selection: `.ctx`. Chart kinds are buttons `棒 / 折れ線 / 円 / ドーナツ`, the code language is `.ctx select`, and the chart data editor opens with the button `データを編集` and closes with `完了`; its cells are `[data-grid="row,col"]`.
@@ -90,6 +90,6 @@ Stops the dev server whose pid the harness recorded, and only if its command lin
 - `scripts/ksb.mjs`: `launch | doctor | list | drive <journey|all> [--headed] | cleanup`. `--headed` shows the browser, which is useful when writing a new journey.
 - `scripts/journeys.mjs`: journeys plus the helpers `state`, `toScreen`, `drag`, `goSlide`, `place` (types into the context panel's X/Y/W/H fields), `imageInfos` (data URL and natural size of every asset), `cards` (the sample's three 520-wide cards on slide 2), `ends` (line endpoints from bbox and flip), and `onSideMid`.
 - `scripts/vite.verify.config.mjs`: the isolated Vite config.
-- `scripts/pptx-check.mjs`: structural check of a PowerPoint export against its document, runnable without the browser (`--sample`). It runs the TypeScript sources under plain Node with an extension-resolving hook. `--thumbs=<dir>` renders each slide with `qlmanage`. See `features/files.md`.
+- `scripts/pptx-check.mjs`: structural check of a PowerPoint export against its document, runnable without the browser (`--sample`). It runs the TypeScript sources under plain Node with an extension-resolving hook. `--fonts=system|ksb` names the export's font choice (default `system`). `--thumbs=<dir>` renders each slide with `qlmanage`. See `features/files.md`.
 
 The feature map in `features/` says what to drive for each user-facing feature. Keep it current with `/maintain-verification-skill`.

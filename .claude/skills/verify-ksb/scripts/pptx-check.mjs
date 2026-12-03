@@ -1,22 +1,26 @@
 #!/usr/bin/env node
 // Structural check for the PowerPoint export (src/lib/pptx.ts). Run from the repo root.
-//   node .claude/skills/verify-ksb/scripts/pptx-check.mjs --sample [--thumbs=<dir>]
-//   node .claude/skills/verify-ksb/scripts/pptx-check.mjs --doc=doc.json [--images=images.json] [--pptx=file.pptx] [--thumbs=<dir>]
+//   node .claude/skills/verify-ksb/scripts/pptx-check.mjs --sample [--fonts=system|ksb] [--thumbs=<dir>]
+//   node .claude/skills/verify-ksb/scripts/pptx-check.mjs --doc=doc.json [--images=images.json] [--pptx=file.pptx] [--fonts=system|ksb] [--thumbs=<dir>]
 //
 // --sample   checks the app's sample document plus one slide with every object type (built in Node)
 // --doc      a ksb document JSON (the `doc` from the store)
 // --images   { [assetId]: { data: "data:<mime>;base64,...", w, h } }, the same ImageInfo the app builds
 // --pptx     check this file (e.g. the browser's download) instead of building one with buildPptx in Node
-// --thumbs   also build one single-slide .pptx per slide and render each with `qlmanage -t` into <dir>
+// --fonts    the export's font choice the file was (or is to be) built with; default `system`, the app's default
+// --thumbs   also build one single-slide .pptx per slide and render each with `qlmanage -t` into <dir>.
+//            Quick Look resolves only macOS font names, so the thumbnails' copies say YuGothic / Menlo where the
+//            file says Yu Gothic / Consolas (the same designs Office uses). The checked file itself is untouched.
 //
 // It unzips the .pptx and asserts against the document: slide count, background colors, notes, and per object
 // the element kind (sp / line sp / table graphicFrame / chart graphicFrame / pic), position and size (EMU, ±1 px),
-// visible text, table cells, and chart series. Prints a per-slide summary and exits 1 on any mismatch.
+// visible text, table cells, chart series, and the typeface of every text-bearing element (with --fonts=system,
+// no typeface outside Yu Gothic / Consolas may appear anywhere). Prints a per-slide summary and exits 1 on any mismatch.
 import { registerHooks } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { unzipSync, strFromU8 } from 'fflate'
+import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate'
 
 // The app is written for Vite (extensionless imports of .ts files). Node strips the types itself;
 // this hook only fills in the extension (as in verify-connectors' run.mjs).
@@ -84,6 +88,11 @@ const paras = (xml) =>
   [...xml.matchAll(/<a:p(?:\s[^>]*)?>([\s\S]*?)<\/a:p>/g)]
     .map((p) => [...p[1].matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g)].map((t) => xmlText(t[1])).join(''))
     .join('\n')
+// pptxgenjs always writes this series-level default into pie and doughnut labels. Every label also gets its own
+// <c:dLbl> with the export's font, so the default never shows; leave it out of the typeface check.
+const PIE_LABEL_DEFAULT = '<a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="Arial"/>'
+/** Every typeface an XML fragment names (a:latin / a:ea / a:cs and pptxgenjs's chart fonts). */
+const faces = (xml) => [...new Set([...xml.matchAll(/typeface="([^"]*)"/g)].map((m) => m[1]))].sort()
 const num = (re, s) => {
   const m = re.exec(s)
   return m ? m.slice(1).map(Number) : null
@@ -104,11 +113,12 @@ function readPptx(bytes) {
       if (tag === 'pic') return { ...el, kind: 'pic' }
       if (tag === 'sp') {
         const prst = /<a:prstGeom prst="(\w+)"/.exec(body)?.[1]
-        return { ...el, kind: prst === 'line' ? 'line' : 'sp', prst, text: paras(body.slice(body.indexOf('<p:txBody>'))) }
+        const tx = body.slice(body.indexOf('<p:txBody>'))
+        return { ...el, kind: prst === 'line' ? 'line' : 'sp', prst, text: paras(tx), faces: faces(tx) }
       }
       if (body.includes('<a:tbl>')) {
         const rows = [...body.matchAll(/<a:tr\b[\s\S]*?<\/a:tr>/g)].map((r) => [...r[0].matchAll(/<a:tc\b[\s\S]*?<\/a:tc>/g)].map((c) => paras(c[0])))
-        return { ...el, kind: 'table', rows }
+        return { ...el, kind: 'table', rows, faces: faces(body) }
       }
       const rid = /<c:chart[^>]*r:id="(\w+)"/.exec(body)?.[1]
       const target = new RegExp(`Id="${rid}"[^>]*Target="([^"]+)"`).exec(rels)?.[1] ?? ''
@@ -118,11 +128,11 @@ function readPptx(bytes) {
         name: xmlText(/<c:tx>[\s\S]*?<c:v>([\s\S]*?)<\/c:v>/.exec(s)?.[1] ?? ''),
         values: [.../<c:val>([\s\S]*?)<\/c:val>/.exec(s)?.[1].matchAll(/<c:v>([^<]*)<\/c:v>/g) ?? []].map((m) => Number(m[1])),
       }))
-      return { ...el, kind: 'chart', chartType: /<c:(bar|line|pie|doughnut)Chart>/.exec(chart)?.[1], series }
+      return { ...el, kind: 'chart', chartType: /<c:(bar|line|pie|doughnut)Chart>/.exec(chart)?.[1], series, faces: faces(chart.replace(PIE_LABEL_DEFAULT, '')) }
     })
     // pptxgenjs keeps the notes in one run with CRLF line breaks
     const notes = paras(file(`ppt/notesSlides/notesSlide${i}.xml`) ?? '').replace(/\r\n/g, '\n')
-    slides.push({ background: /<p:bg>[\s\S]*?<a:srgbClr val="(\w{6})"/.exec(xml)?.[1], elements, notes })
+    slides.push({ allFaces: faces(xml), background: /<p:bg>[\s\S]*?<a:srgbClr val="(\w{6})"/.exec(xml)?.[1], elements, notes })
   }
   return slides
 }
@@ -134,36 +144,44 @@ const hex = (c) => {
   if (!m) return undefined
   return (m[1].length === 3 ? [...m[1]].map((ch) => ch + ch).join('') : m[1]).toUpperCase()
 }
+// The export's font substitution, restated here so the check does not trust the converter's own table.
+const SYSTEM_FACE = { 'Zen Kaku Gothic New': 'Yu Gothic', Inter: 'Yu Gothic', 'JetBrains Mono': 'Consolas' }
+const fonts = arg('fonts') ?? 'system'
+if (fonts !== 'system' && fonts !== 'ksb') throw new Error(`--fonts must be system or ksb, not ${fonts}`)
+const faceOf = (family) => {
+  const first = family.split(',')[0].trim().replace(/^["']|["']$/g, '')
+  return fonts === 'system' ? (SYSTEM_FACE[first] ?? first) : first
+}
 const inset = (o, d) => ({ x: o.x + d / 2, y: o.y + d / 2, w: o.w - d, h: o.h - d })
 
 /** One expected element per object that produces one (empty text and images without data produce none). */
 function expected(o, images) {
   switch (o.type) {
     case 'text':
-      return o.text ? { kind: 'sp', rect: o, text: o.text } : null
+      return o.text ? { kind: 'sp', rect: o, text: o.text, face: faceOf(o.style.fontFamily) } : null
     case 'rect':
     case 'ellipse': {
       const sw = o.stroke && o.strokeWidth && hex(o.stroke) ? o.strokeWidth : 0
       const prst = o.type === 'ellipse' ? 'ellipse' : Math.min(o.radius, o.w / 2, o.h / 2) - sw / 2 > 0 ? 'roundRect' : 'rect'
-      return { kind: 'sp', prst, rect: inset(o, sw), text: o.text }
+      return { kind: 'sp', prst, rect: inset(o, sw), text: o.text, face: o.text ? faceOf(o.style.fontFamily) : undefined }
     }
     case 'code': {
       const lines = o.code.split('\n')
       const digits = String(lines.length).length
       const text = lines.map((l, i) => (o.lineNumbers ? `${String(i + 1).padStart(digits)}  ` : '') + l).join('\n')
-      return { kind: 'sp', rect: inset(o, o.theme === 'light' ? 2 : 0), text }
+      return { kind: 'sp', rect: inset(o, o.theme === 'light' ? 2 : 0), text, face: faceOf('JetBrains Mono') }
     }
     case 'line':
       return { kind: 'line', rect: o, flipH: o.flipX, flipV: o.flipY }
     case 'table':
-      return { kind: 'table', rect: o, rows: o.rows }
+      return { kind: 'table', rect: o, rows: o.rows, face: faceOf(o.style.fontFamily) }
     case 'chart': {
       const pie = o.kind === 'pie' || o.kind === 'donut'
       const series = (pie ? o.series.slice(0, 1) : o.series).map((s) => ({
         name: s.name,
         values: o.labels.map((_, i) => (pie ? Math.max(0, s.values[i] ?? 0) : (s.values[i] ?? 0))),
       }))
-      return { kind: 'chart', rect: o, chartType: { bar: 'bar', line: 'line', pie: 'pie', donut: 'doughnut' }[o.kind], series }
+      return { kind: 'chart', rect: o, chartType: { bar: 'bar', line: 'line', pie: 'pie', donut: 'doughnut' }[o.kind], series, face: faceOf(o.style.fontFamily) }
     }
     case 'image': {
       const img = images[o.assetId]
@@ -201,11 +219,16 @@ function compare(doc, images, slides) {
       if (e.kind === 'line' && (el.flipH !== e.flipH || el.flipV !== e.flipV))
         fail(w, `flip ${el.flipH}/${el.flipV}, expected ${e.flipH}/${e.flipV}`)
       if (e.rows && JSON.stringify(el.rows) !== JSON.stringify(e.rows)) fail(w, `cells ${JSON.stringify(el.rows)}, expected ${JSON.stringify(e.rows)}`)
+      if (e.face && JSON.stringify(el.faces) !== JSON.stringify([e.face])) fail(w, `typefaces ${JSON.stringify(el.faces)}, expected ["${e.face}"]`)
       if (e.series) {
         if (el.chartType !== e.chartType) fail(w, `chart ${el.chartType}, expected ${e.chartType}`)
         if (JSON.stringify(el.series) !== JSON.stringify(e.series)) fail(w, `series ${JSON.stringify(el.series)}, expected ${JSON.stringify(e.series)}`)
       }
     })
+    if (fonts === 'system') {
+      const stray = got.allFaces.filter((f) => f !== 'Yu Gothic' && f !== 'Consolas')
+      if (stray.length) fail(at, `typefaces ${JSON.stringify(stray)} left in a system-font export`)
+    }
     const kinds = {}
     for (const el of got.elements) kinds[el.kind] = (kinds[el.kind] ?? 0) + 1
     const summary = Object.entries(kinds).map(([k, n]) => `${k}×${n}`).join(' ') || 'empty'
@@ -219,10 +242,18 @@ function compare(doc, images, slides) {
 const { doc, images } = process.argv.includes('--sample')
   ? await sample()
   : { doc: readJson(arg('doc')), images: arg('images') ? readJson(arg('images')) : {} }
-const build = async (d) => buildPptx(Pptx, d, images).write({ outputType: 'uint8array' })
+const build = async (d) => buildPptx(Pptx, d, images, fonts).write({ outputType: 'uint8array' })
+/** Quick Look only knows macOS font names: render Office's Yu Gothic / Consolas with the Mac's YuGothic / Menlo. */
+const forQuickLook = (bytes) => {
+  const zip = unzipSync(bytes)
+  for (const [p, data] of Object.entries(zip)) {
+    if (p.endsWith('.xml')) zip[p] = strToU8(strFromU8(data).replace(/typeface="Yu Gothic"/g, 'typeface="YuGothic"').replace(/typeface="Consolas"/g, 'typeface="Menlo"'))
+  }
+  return zipSync(zip)
+}
 const pptxFile = arg('pptx')
 const bytes = pptxFile ? new Uint8Array(readFileSync(pptxFile)) : await build(doc)
-console.log(`checking ${pptxFile ?? 'buildPptx output'} (${bytes.length} bytes) against "${doc.title}"`)
+console.log(`checking ${pptxFile ?? 'buildPptx output'} (${bytes.length} bytes, fonts: ${fonts}) against "${doc.title}"`)
 const failures = compare(doc, images, readPptx(bytes))
 
 const thumbs = arg('thumbs')
@@ -231,7 +262,7 @@ if (thumbs) {
   mkdirSync(dir, { recursive: true })
   for (const [i, s] of doc.slides.entries()) {
     const file = join(dir, `slide-${i + 1}.pptx`)
-    writeFileSync(file, await build({ ...doc, slides: [s] }))
+    writeFileSync(file, forQuickLook(await build({ ...doc, slides: [s] })))
     execFileSync('qlmanage', ['-t', '-s', '1920', '-o', dir, file], { stdio: 'ignore' })
     console.log(`thumbnail ${file}.png`)
   }

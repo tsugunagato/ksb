@@ -300,7 +300,7 @@ export const JOURNEYS = {
   },
 
   'pptx-export': {
-    about: 'add a slide with table, bar and pie charts, code, arrow and image; export to PowerPoint; the download matches the document',
+    about: 'add a slide with table, bar and pie charts, code, arrow and image; export to PowerPoint with the default system fonts and again with ksb fonts; each download matches the document and its font choice, and the dialog remembers the last choice',
     async run({ page, expect, shot, dir, log }) {
       await goSlide(page, 2)
       await page.getByTitle('スライドを追加').click()
@@ -350,13 +350,41 @@ export const JOURNEYS = {
       expect(JSON.stringify(kinds) === JSON.stringify(['chart:bar', 'chart:pie', 'code', 'image', 'line', 'table']), `slide 3 holds ${kinds}`)
       const status = await page.locator('.file-meta small').textContent()
 
-      await page.getByTitle('ファイル', { exact: true }).click()
-      const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.menu-item', { hasText: 'PowerPointに書き出し' }).click()])
-      expect(download.suggestedFilename() === `${st.doc.title}.pptx`, `download named ${download.suggestedFilename()}`)
-      const file = join(dir, 'export.pptx')
-      await download.saveAs(file)
-      await page.getByText('PowerPointに書き出しました').waitFor()
+      const SYSTEM = 'どのPCでも同じに見えるフォント'
+      const KSB = 'ksb と同じフォント'
+      const dialog = page.getByRole('dialog', { name: 'PowerPointに書き出し' })
+      const openDialog = async () => {
+        await page.getByTitle('ファイル', { exact: true }).click()
+        await page.locator('.menu-item', { hasText: 'PowerPointに書き出し' }).click()
+        await dialog.waitFor()
+        // let the fade-in finish so the screenshot shows the dialog as the user sees it
+        await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+      }
+      const checked = async () => dialog.getByRole('radio', { checked: true }).textContent()
+      const exportAs = async (name) => {
+        const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: '書き出す' }).click()])
+        expect(download.suggestedFilename() === `${st.doc.title}.pptx`, `download named ${download.suggestedFilename()}`)
+        const file = join(dir, name)
+        await download.saveAs(file)
+        await page.getByText('PowerPointに書き出しました').first().waitFor()
+        expect(!(await dialog.isVisible()), 'the dialog closes on export')
+        return file
+      }
+
+      await openDialog()
+      expect((await checked()).startsWith(SYSTEM), `first export offers system fonts (${await checked()})`)
+      await shot('font-choice')
+      const file = await exportAs('export.pptx')
       expect((await page.locator('.file-meta small').textContent()) === status, `export leaves the file status as it was (${status})`)
+
+      await openDialog()
+      await dialog.getByRole('radio', { name: KSB }).click()
+      const ksbFile = await exportAs('export-ksb.pptx')
+
+      await openDialog()
+      expect((await checked()).startsWith(KSB), `the dialog remembers the last choice (${await checked()})`)
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
 
       // ksb's own rendering of each slide, next to the PowerPoint thumbnails the check renders
       const thumbs = join(dir, 'thumbs')
@@ -372,16 +400,20 @@ export const JOURNEYS = {
       const doc = (await state(page)).doc
       writeFileSync(join(dir, 'doc.json'), JSON.stringify(doc, null, 2))
       writeFileSync(join(dir, 'images.json'), JSON.stringify(await imageInfos(page)))
-      let out
-      let ok = true
-      try {
-        out = execFileSync(process.execPath, [PPTX_CHECK, `--doc=${join(dir, 'doc.json')}`, `--images=${join(dir, 'images.json')}`, `--pptx=${file}`, `--thumbs=${thumbs}`], { encoding: 'utf8' })
-      } catch (e) {
-        ok = false
-        out = `${e.stdout ?? ''}${e.stderr ?? ''}`
+      const check = (pptx, fonts, ...extra) => {
+        let out
+        let ok = true
+        try {
+          out = execFileSync(process.execPath, [PPTX_CHECK, `--doc=${join(dir, 'doc.json')}`, `--images=${join(dir, 'images.json')}`, `--pptx=${pptx}`, `--fonts=${fonts}`, ...extra], { encoding: 'utf8' })
+        } catch (e) {
+          ok = false
+          out = `${e.stdout ?? ''}${e.stderr ?? ''}`
+        }
+        for (const line of out.trim().split('\n')) log(line)
+        expect(ok, `pptx-check: the ${fonts}-font download matches the document`)
       }
-      for (const line of out.trim().split('\n')) log(line)
-      expect(ok, 'pptx-check: the downloaded .pptx matches the document')
+      check(file, 'system', `--thumbs=${thumbs}`)
+      check(ksbFile, 'ksb')
     },
   },
 
