@@ -13,9 +13,13 @@
   --text: #1D1B26;
   --muted: #7B7887;
   --faint: #B0AEBA;
-  --accent: #6E56CF;
+  --accent: #3B3F4C;
   --accent-ink: #FFFFFF;
-  --accent-soft: rgba(110, 86, 207, .1);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  /* スライドの上に出す選択枠・ガイド類。スライドの背景は白にも黒にもなるので、テーマによらずはっきりした色にする */
+  --select: #2F7CF6;
+  --select-ink: #FFFFFF;
+  --select-soft: color-mix(in srgb, var(--select) 12%, transparent);
   --hover: rgba(30, 28, 40, .05);
   --field: rgba(30, 28, 40, .05);
   --guide: #F0457A;
@@ -39,9 +43,9 @@
   --text: #EEEDF3;
   --muted: #9895A6;
   --faint: #5E5B6B;
-  --accent: #9E8CFF;
+  --accent: #D9DBE3;
   --accent-ink: #15141A;
-  --accent-soft: rgba(158, 140, 255, .15);
+  --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
   --hover: rgba(255, 255, 255, .06);
   --field: rgba(255, 255, 255, .06);
   --guide: #FF6B9A;
