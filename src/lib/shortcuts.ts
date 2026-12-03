@@ -23,14 +23,16 @@ const stepSlide = (delta: number) => {
   if (target) goToSlide(target.id)
 }
 
+/** ダイアログ・発表・印刷のあいだは、後ろのスライドに効くキーも貼り付けも受けない */
+const slideBlocked = (s: ReturnType<typeof get>) => s.modal !== null || s.presenting !== null || s.printing
+
 const onKeyDown = (e: KeyboardEvent) => {
   const s = get()
-  // ダイアログを開いているあいだは Esc で閉じるだけ（変換中の Esc は変換の取り消し）
-  if (s.modal) {
-    if (e.key === 'Escape' && !e.isComposing) closeModal()
+  if (slideBlocked(s)) {
+    // ダイアログは Esc で閉じるだけ（変換中の Esc は変換の取り消し）
+    if (s.modal && e.key === 'Escape' && !e.isComposing) closeModal()
     return
   }
-  if (s.presenting || s.printing) return
   const mod = e.metaKey || e.ctrlKey
   const k = e.key.toLowerCase()
 
@@ -90,7 +92,7 @@ const onKeyDown = (e: KeyboardEvent) => {
 
 /** 画像の貼り付けはシステムのクリップボードから、それ以外はアプリ内のコピーから */
 const onPaste = (e: ClipboardEvent) => {
-  if (get().presenting || isTyping(e.target)) return
+  if (slideBlocked(get()) || isTyping(e.target)) return
   const images = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'))
   if (images.length) {
     e.preventDefault()

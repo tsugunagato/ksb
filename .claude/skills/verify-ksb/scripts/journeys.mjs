@@ -1096,4 +1096,30 @@ export const JOURNEYS = {
     },
   },
 
+  'paste-under-dialog': {
+    about: 'copy an object, then ⌘V with the template picker or the PowerPoint dialog open pastes nothing onto the slide behind; with the dialog closed ⌘V pastes',
+    async run({ page, expect }) {
+      const kicker = objectsOf(await state(page)).find((o) => o.text === 'KSB')
+      await clickAt(page, kicker.x + 40, kicker.y + 20)
+      await page.keyboard.press(`${MOD}+c`)
+      const count = async () => objectsOf(await state(page)).length
+      const before = await count()
+      const dialogs = [
+        ['テンプレート', () => page.getByTitle('スライドを追加').click()],
+        ['PowerPointに書き出し', async () => (await openMenu(page, 'PowerPointに書き出し…')).click()],
+      ]
+      for (const [name, open] of dialogs) {
+        await open()
+        const dialog = page.getByRole('dialog', { name, exact: true })
+        await dialog.waitFor()
+        await page.keyboard.press(`${MOD}+v`)
+        expect((await count()) === before, `${name}: ⌘V pastes nothing behind the dialog (${await count()} objects, was ${before})`)
+        await page.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'detached' })
+      }
+      await page.keyboard.press(`${MOD}+v`)
+      expect((await count()) === before + 1, `with no dialog ⌘V pastes the copy (${await count()} objects)`)
+    },
+  },
+
 }
