@@ -1035,4 +1035,20 @@ export const JOURNEYS = {
     },
   },
 
+  'number-field-clamp': {
+    about: 'font size at its minimum 8: typing 3 and Enter is clamped, and the field shows 8 again, not the rejected 3',
+    async run({ page, expect, shot }) {
+      const sub = objectsOf(await state(page)).find((o) => o.text === 'ダブルクリックで文字を編集できます')
+      await clickAt(page, sub.x + 40, sub.y + 30)
+      const pt = page.locator('.ctx label.num').filter({ has: page.locator('span', { hasText: /^pt$/ }) }).first().locator('input')
+      const size = async () => objectsOf(await state(page)).find((o) => o.id === sub.id).style.fontSize
+      await place(page, { pt: 8 })
+      expect((await size()) === 8 && (await pt.inputValue()) === '8', `8 is stored and shown (${await size()}, field ${await pt.inputValue()})`)
+      await place(page, { pt: 3 })
+      expect((await size()) === 8, `3 is clamped to the minimum (stored ${await size()})`)
+      expect((await pt.inputValue()) === '8', `the field shows the stored 8, not the rejected text (field ${await pt.inputValue()})`)
+      await shot('clamped')
+    },
+  },
+
 }
