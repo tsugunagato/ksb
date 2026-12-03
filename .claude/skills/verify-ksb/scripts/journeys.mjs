@@ -1147,4 +1147,20 @@ export const JOURNEYS = {
     },
   },
 
+  'insert-then-place': {
+    about: "insert a table and then a chart, and type each one's X and Y right after the insert, 15 times: the fields never mix the previous selection's value into what was typed",
+    async run({ page, expect }) {
+      await page.getByTitle('スライドを追加').click()
+      await page.locator('.layout-item', { hasText: '白紙' }).click()
+      for (let i = 0; i < 15; i++) {
+        await page.getByRole('button', { name: '表を挿入', exact: true }).click()
+        await place(page, { X: 120, Y: 120 })
+        await page.getByRole('button', { name: 'グラフを挿入', exact: true }).click()
+        await place(page, { X: 1000, Y: 80 })
+        const st = await state(page)
+        const chart = objectsOf(st).find((o) => o.id === st.selection[0])
+        expect(chart.type === 'chart' && chart.x === 1000 && chart.y === 80, `round ${i + 1}: the chart is at 1000,80 (${chart.x},${chart.y})`)
+      }
+    },
+  },
 }
