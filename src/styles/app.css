@@ -40,13 +40,22 @@ button:disabled { cursor: default; opacity: .35; }
 .title-input { border: 0; outline: 2px solid var(--accent); background: var(--float-solid); width: 260px; }
 .file-meta small { color: var(--muted); font-size: 11px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .file-meta small.is-dirty { color: var(--accent); }
-.actions { top: 16px; right: 16px; display: flex; align-items: center; gap: 2px; padding: 4px; z-index: 11; }
+.top-right { position: absolute; top: 16px; right: 16px; display: flex; align-items: flex-start; gap: 8px; z-index: 11; }
+.top-right > .float { position: relative; }
+.actions { display: flex; align-items: center; gap: 2px; padding: 4px; }
+.present { display: flex; padding: 4px; }
 .actions .pill-btn { --pill-size: 32px; width: 32px; height: 32px; border-radius: 9px; color: var(--muted); }
 .play {
-  height: 32px; padding: 0 14px 0 12px; margin-left: 4px; border-radius: 9px;
+  height: 32px; padding: 0 14px 0 12px; border-radius: 9px 0 0 9px;
   background: var(--text); color: var(--bg); display: inline-flex; align-items: center; gap: 7px; font-weight: 600;
 }
 .play:hover { opacity: .9; }
+.play-sub {
+  width: 36px; height: 32px; display: grid; place-items: center; border-radius: 0 9px 9px 0;
+  background: var(--text); color: color-mix(in srgb, var(--bg) 55%, var(--text));
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--bg) 22%, var(--text));
+}
+.play-sub:hover { color: var(--bg); }
 .menu {
   position: absolute; top: calc(100% + 8px); right: 0; width: 240px; padding: 6px;
   background: var(--float-solid);
