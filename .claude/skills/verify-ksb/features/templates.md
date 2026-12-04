@@ -13,3 +13,4 @@ The filmstrip's `スライドを追加` opens the テンプレート picker (dia
 ## Driving it with ksb.mjs
 
 - `drive templates` opens the picker four times and inserts each new template. Proof: the heading reads `テンプレート`; お品書き has `お品書き` and `01`–`04`; インパクト is one 300px centered text near the vertical middle; 自己紹介 has all five labels and every object at x ≥ 960; シネスコ has rects (0,0,1920,162) and (0,972,1920,108) in the same non-black color; six slides at the end. Screenshots of the picker and each new slide.
+- **Fits laptop windows.** `drive layout-picker-fit` opens the picker at 1280×680 and 1366×625 (laptop browser windows). Proof: all 16 templates sit inside the dialog and the window, and the dialog does not scroll. At 1000×520 the thumbnails stay at least 140px wide and the dialog scrolls instead. The thumbnail width comes from the window size (4 columns, 140–176px).

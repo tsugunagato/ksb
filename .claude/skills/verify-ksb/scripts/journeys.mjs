@@ -1136,6 +1136,29 @@ export const JOURNEYS = {
     },
   },
 
+  'layout-picker-fit': {
+    about: 'at laptop browser sizes (1280×680, 1366×625) the テンプレート picker shows all 16 templates without scrolling; a smaller window keeps readable thumbnails and scrolls',
+    async run({ page, expect, shot }) {
+      for (const [w, h, fits] of [[1280, 680, true], [1366, 625, true], [1000, 520, false]]) {
+        await page.setViewportSize({ width: w, height: h })
+        await page.getByTitle('スライドを追加').click()
+        const dialog = page.getByRole('dialog', { name: 'テンプレート' })
+        await dialog.waitFor()
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
+        const r = await dialog.evaluate((d) => {
+          const box = d.getBoundingClientRect()
+          const items = [...d.querySelectorAll('.layout-item')].map((i) => i.getBoundingClientRect())
+          return { n: items.length, seen: items.filter((i) => i.top >= Math.max(0, box.top) - 0.5 && i.bottom <= Math.min(innerHeight, box.bottom) + 0.5).length, scrolls: d.scrollHeight > d.clientHeight + 1, thumb: d.querySelector('.slide-frame').getBoundingClientRect().width }
+        })
+        if (fits) expect(r.n === 16 && r.seen === 16 && !r.scrolls, `${w}×${h}: ${r.seen}/${r.n} templates in view${r.scrolls ? ', dialog scrolls' : ''}`)
+        else expect(r.scrolls && r.thumb >= 140, `${w}×${h}: thumbnails stay ${Math.round(r.thumb)}px wide and the dialog scrolls`)
+        await shot(`picker-${w}x${h}`)
+        await page.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'detached' })
+      }
+    },
+  },
+
   'font-size-scrub': {
     about: 'drag across the pt field to change the font size (one undo step), use its − / ＋ buttons, and a click without dragging still lets you type',
     async run({ page, expect, shot }) {
