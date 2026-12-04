@@ -4,7 +4,7 @@ import { SLIDE_H, SLIDE_W, findObject, isAutoHeight } from '../model/types'
 import { fontCss } from '../model/fonts'
 import { CODE_PALETTES, SLIDE_NUMBER } from '../model/factory'
 import { patchSilently, useEditor } from '../store/store'
-import { finishEditing } from '../store/editing'
+import { finishEditing, saveText } from '../store/editing'
 import { focusAll } from '../lib/focus'
 import { CodeView } from './objects/CodeView'
 import { TableView } from './objects/TableView'
@@ -61,9 +61,15 @@ function EditableText({ id, initial, onResize }: { id: string; initial: string; 
       }}
       onKeyDown={(e) => {
         e.stopPropagation()
-        if (e.key === 'Escape') ref.current!.blur()
+        if (e.key === 'Escape') finishEditing(id, latest.current)
       }}
-      onBlur={() => finishEditing(id, latest.current)}
+      onBlur={(e) => {
+        // 設定パネルを触っただけなら編集を続ける。何も打っていない文字ボックスでも、先に書体や大きさを変えられるように。
+        // フォーカスを取らないボタン（Safari）やウインドウの切り替えでは移り先が null になるので、これも続ける
+        const to = e.relatedTarget
+        if (to instanceof Element && !to.closest('.ctx')) finishEditing(id, latest.current)
+        else saveText(id, latest.current)
+      }}
     />
   )
 }
