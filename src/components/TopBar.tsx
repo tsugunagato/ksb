@@ -90,7 +90,6 @@ export function TopBar() {
   const canUndo = useEditor((s) => s.past.length > 0)
   const canRedo = useEditor((s) => s.future.length > 0)
   const [menu, setMenu] = useState(false)
-  const [theme, setTheme] = useState(currentTheme)
 
   return (
     <>
@@ -102,9 +101,6 @@ export function TopBar() {
           </button>
           <button className="ibtn" onClick={redo} disabled={!canRedo} title={`やり直し（⇧${MOD}Z）`}>
             <Icon name="redo" />
-          </button>
-          <button className="ibtn" onClick={() => setTheme(toggleTheme())} title="ライト／ダーク切替">
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
           </button>
           <span className="sep" />
           <PillButton dir="left" label="ファイル" on={menu} quiet={menu} aria-expanded={menu} onClick={() => setMenu(!menu)}>
@@ -123,5 +119,16 @@ export function TopBar() {
         </div>
       </div>
     </>
+  )
+}
+
+export function ThemeToggle() {
+  const [theme, setTheme] = useState(currentTheme)
+  return (
+    <div className="float theme-toggle">
+      <button className="ibtn" onClick={() => setTheme(toggleTheme())} title="ライト／ダーク切替">
+        <Icon name={theme === 'dark' ? 'moon' : 'sun'} />
+      </button>
+    </div>
   )
 }
