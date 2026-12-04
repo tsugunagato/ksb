@@ -2,7 +2,6 @@ import type { HLJSApi, LanguageFn } from 'highlight.js'
 
 type Load = () => Promise<{ default: LanguageFn }>
 
-/** 選べる言語（表示名の順）。highlight.js の本体と各言語は、その言語のコードを描くときに初めて読み込む */
 export const LANGUAGES: { id: string; label: string; load?: Load }[] = [
   { id: 'plaintext', label: 'なし' },
   { id: 'bash', label: 'Bash', load: () => import('highlight.js/lib/languages/bash') },
@@ -29,13 +28,11 @@ export const LANGUAGES: { id: string; label: string; load?: Load }[] = [
   { id: 'yaml', label: 'YAML', load: () => import('highlight.js/lib/languages/yaml') },
 ]
 
-/** HTML の中の <style> と <script> も色分けする */
 const EMBEDS: Record<string, string[]> = { xml: ['css', 'javascript'] }
 
 let hljs: HLJSApi | undefined
 const loading = new Map<string, Promise<void>>()
 
-/** 言語を読み込む（読み込めた言語は1回だけ）。終わったら highlight がその言語を色分けする */
 export const loadLanguage = (id: string): Promise<void> => {
   const load = LANGUAGES.find((l) => l.id === id)?.load
   if (!load) return Promise.resolve()
@@ -45,7 +42,6 @@ export const loadLanguage = (id: string): Promise<void> => {
       hljs = core.default
       hljs.registerLanguage(id, def.default)
     })
-    // 読み込めなかった言語は覚えておかない。コードブロックを描き直すか、言語を選び直したときに読み込み直す
     p.catch(() => loading.delete(id))
     loading.set(id, p)
   }
@@ -54,7 +50,6 @@ export const loadLanguage = (id: string): Promise<void> => {
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/** 色分けした HTML を返す（エスケープ済み）。言語がまだ読み込まれていなければ色なし */
 export const highlight = (code: string, language: string): string => {
   if (!hljs?.getLanguage(language)) return escape(code)
   return hljs.highlight(code, { language, ignoreIllegals: true }).value

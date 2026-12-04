@@ -2,12 +2,6 @@ import { isDraft, original, type Draft } from 'immer'
 import type { Anchor, KsbDocument, LineBind, LineObject, Rect, SlideObject } from '../model/types'
 import { lineBox, lineEnds } from '../model/types'
 
-/**
- * 線の端を図形につなぐ処理。
- * つながった端の座標は文書を変えるたびに計算し直し、線の外接矩形として保存する。
- * こうしておくと、選択・スナップ・書き出しなどは普通の線と同じに扱える。
- */
-
 export type Point = { x: number; y: number }
 type Side = Exclude<Anchor, 'auto'>
 
@@ -24,7 +18,6 @@ export const anchorPoint = (r: Rect, side: Side): Point => {
   }
 }
 
-/** 相手の点に向いている辺を選ぶ（縦横比を考えて、どちらの方向にはみ出しているかで決める） */
 const facingSide = (r: Rect, toward: Point): Side => {
   const c = center(r)
   const dx = (toward.x - c.x) / Math.max(1, r.w)
@@ -38,12 +31,10 @@ export const bindPoint = (r: Rect, anchor: Anchor, toward: Point): Point =>
 
 const round = (p: Point): Point => ({ x: Math.round(p.x), y: Math.round(p.y) })
 
-/** つながりを反映した、線の始点と終点 */
 export const resolveEnds = (line: LineObject, find: (id: string) => Rect | undefined) => {
   const raw = lineEnds(line)
   const a = line.startBind && find(line.startBind.id)
   const b = line.endBind && find(line.endBind.id)
-  // 自動の端は「もう一方の端」を目印にする。もう一方も自動なら相手の中心
   const refOf = (bind: LineBind | undefined, r: Rect | undefined, free: Point): Point =>
     bind && r ? (bind.anchor === 'auto' ? center(r) : anchorPoint(r, bind.anchor)) : free
   const refA = refOf(line.startBind, a, { x: raw.x1, y: raw.y1 })
@@ -55,16 +46,6 @@ export const resolveEnds = (line: LineObject, find: (id: string) => Rect | undef
 
 const sameRect = (r: Rect, q: Rect) => r.x === q.x && r.y === q.y && r.w === q.w && r.h === q.h
 
-/**
- * 文書の変更のあとに呼ぶ。base は変更前の文書。
- * - 線そのものを動かした（端の位置が変わり、相手は動いていない）なら、その端のつながりを外す
- * - 相手が消えていたら、つながりを外す
- * - つながっている端を相手の位置に合わせる
- *
- * dragged はドラッグ中に、それまでのフレームで動いたオブジェクト。線と図形を一緒にドラッグすると、
- * あるフレームでは図形が動かない（同じ位置に留まる・開始位置を通る）ことがあるが、
- * それを「線だけ動かした」と取り違えないようにする。
- */
 export const syncConnectors = (d: Draft<KsbDocument>, base: KsbDocument, dragged?: ReadonlySet<string>) => {
   for (const slide of d.slides) {
     const lines = slide.objects.filter(
@@ -88,7 +69,6 @@ export const syncConnectors = (d: Draft<KsbDocument>, base: KsbDocument, dragged
         if (!bind) continue
         const target = byId.get(bind.id)
         const targetBefore = baseById.get(bind.id)
-        // 触っていないつながりは draft（元の値の代理）なので、元の値と比べる
         const freshlySet = before?.type === 'line' && before[key] !== (isDraft(bind) ? original(bind) : bind)
         const targetStill = target && targetBefore && sameRect(target, targetBefore) && !dragged?.has(bind.id)
         if (!target || (moved && !freshlySet && targetStill)) delete line[key]
@@ -107,10 +87,6 @@ export interface BindHit {
   rect: Rect
 }
 
-/**
- * 点の下にある、つなげられるオブジェクトを探す（上に重なっているものを優先）。
- * 辺の中点の近くなら、その辺に固定。それ以外は向きに合わせて自動。
- */
 export const findBind = (
   p: Point,
   objects: SlideObject[],
@@ -126,7 +102,6 @@ export const findBind = (
   for (let i = objects.length - 1; i >= 0; i--) {
     let o = objects[i]
     if (!inside(o)) continue
-    // グループ（カードなど）の中の文字に当たったときは、いちばん大きい部品（土台の図形）につなぐ
     if (o.groupId) {
       const gid = o.groupId
       o = objects.filter((x) => x.groupId === gid && inside(x)).reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a))

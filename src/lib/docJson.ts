@@ -8,11 +8,6 @@ import { parseFontFamily } from '../model/fonts'
 import { MARGIN, TOP } from '../model/templates'
 import { resolveEnds } from './connectors'
 
-/**
- * 文書の JSON の入口と出口。.ksb・自動保存・JSON ファイル・#doc= のリンク・window.ksb の読み込みはすべて parseDocument を通す。
- * 省いた項目はユーザーが作ったときと同じ既定値で埋め、直せる誤りは直して warnings に書く。
- */
-
 export class KsbFormatError extends Error {}
 
 export interface ParsedDocument {
@@ -21,7 +16,6 @@ export interface ParsedDocument {
   warnings: string[]
 }
 
-/** 種類ごとの既定のオブジェクト。省いた項目はここから埋め、書き出すときはこれと同じ値の項目を省く */
 export const OBJECT_DEFAULTS: Record<SlideObject['type'], () => SlideObject> = {
   text: () => createText(0, 0),
   rect: () => createShape('rect', 0, 0),
@@ -33,21 +27,17 @@ export const OBJECT_DEFAULTS: Record<SlideObject['type'], () => SlideObject> = {
   line: () => createLine(0, 0, 400, 0),
 }
 
-/** 文書から実際に参照されている画像のIDだけを集める */
 export const usedAssetIds = (doc: KsbDocument) =>
   new Set(doc.slides.flatMap((s) => s.objects.flatMap((o) => (o.type === 'image' ? [o.assetId] : []))))
 
-/** 決まった値から選ぶ項目 */
 export const FIELD_VALUES: Record<string, readonly string[]> = {
   align: TEXT_ALIGNS, vAlign: V_ALIGNS, fit: IMAGE_FITS, theme: CODE_THEMES, kind: CHART_KINDS, start: LINE_ENDS, end: LINE_ENDS,
 }
 export const STYLE_KEYS = Object.keys(textStyle())
-/** 既定のオブジェクトにはないが書ける項目 */
 export const EXTRA_KEYS: Partial<Record<SlideObject['type'], string[]>> = {
   image: ['src'],
   line: ['x1', 'y1', 'x2', 'y2', 'startBind', 'endBind'],
 }
-/** y を省いたオブジェクトは、直前のオブジェクトの下にこれだけ空けて置く */
 export const FLOW_GAP = 40
 
 type Rec = Record<string, unknown>
@@ -56,7 +46,6 @@ const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !
 const show = (v: unknown) => (JSON.stringify(v) ?? String(v)).slice(0, 40)
 const strings = (v: unknown[]) => v.map((x) => String(x ?? ''))
 
-/** target と同じ種類の値だけを取り込み、知らない項目は知らせる。配列・オブジェクトの項目は呼び出し側で扱う */
 const merge = (target: object, src: Rec, warn: Warn, extra: string[] = []) => {
   const t = target as Rec
   for (const [k, v] of Object.entries(src)) {
@@ -73,7 +62,6 @@ const merge = (target: object, src: Rec, warn: Warn, extra: string[] = []) => {
   }
 }
 
-/** 折り返しを含めた行数から、文字の高さを見積もる（編集画面に出たときに測り直す） */
 const textHeight = (text: string, size: number, lineHeight: number, w: number) => {
   const width = (l: string) => [...l].reduce((s, ch) => s + (ch.charCodeAt(0) >= 0x2e80 ? size : size * 0.6), 0)
   return Math.round(text.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(width(l) / w)), 0) * size * lineHeight)
@@ -107,11 +95,9 @@ const parseObject = (input: unknown, c: Ctx, slideWarn: Warn): SlideObject | nul
   }
   const o = OBJECT_DEFAULTS[input.type as SlideObject['type']]()
   const warn: Warn = (m) => slideWarn(`${o.type}: ${m}`)
-  // 幅・高さが 0 になれるのは線（水平・垂直の線）だけ。ほかは書かなかったものとして既定の大きさにする
   const zero = o.type === 'line' ? [] : ['w', 'h'].filter((k) => input[k] === 0)
   for (const k of zero) warn(`${k} に 0 は使えないため省きました`)
   const raw: Rec = Object.fromEntries(Object.entries(input).filter(([k]) => !zero.includes(k)))
-  // 文字の見た目は style の中にもオブジェクトの直下にも書ける
   const flat = Object.fromEntries(Object.entries(raw).filter(([k]) => hasStyle(o) && STYLE_KEYS.includes(k)))
   merge(o, raw, warn, ['groupId', ...(EXTRA_KEYS[o.type] ?? []), ...Object.keys(flat)])
   if (hasStyle(o)) {
@@ -181,10 +167,6 @@ const parseObject = (input: unknown, c: Ctx, slideWarn: Warn): SlideObject | nul
   return o
 }
 
-/**
- * known は入力の外にある画像（.ksb の assets/、自動保存、いま開いている文書）。
- * 入力の中の画像は、オブジェクトの src（data: か http(s): の URL）か、文書の assets（id → data: URL）に書く
- */
 export const parseDocument = async (input: unknown, known: RawAsset[] = []): Promise<ParsedDocument> => {
   const root = Array.isArray(input) ? { slides: input } : input
   if (!isRec(root) || !Array.isArray(root.slides)) throw new KsbFormatError('スライドの一覧（slides）がありません')
@@ -240,12 +222,9 @@ export const parseDocument = async (input: unknown, known: RawAsset[] = []): Pro
   return { doc, assets: [...assets.values()], warnings }
 }
 
-// ── 書き出し（AI が読んで書き直しやすいように、既定値と同じ項目は省く） ──
-
 const omitDefaults = (o: object, base: object, keep: string[] = []) =>
   Object.fromEntries(Object.entries(o).filter(([k, v]) => keep.includes(k) || JSON.stringify(v) !== JSON.stringify((base as Rec)[k])))
 
-/** images（id → data: URL）を渡すと、文書に入れる（ファイルだけで完結する） */
 export const toJson = (doc: KsbDocument, images?: Record<string, string>) => {
   const json: Rec = omitDefaults(doc, emptyDocument(), ['title'])
   json.slides = doc.slides.map((s) => ({
@@ -262,10 +241,8 @@ export const toJson = (doc: KsbDocument, images?: Record<string, string>) => {
   return json
 }
 
-/** 1行に1オブジェクト（id で始まるスライドとオブジェクトの前で改行する） */
 export const stringifyJson = (json: object) => `${JSON.stringify(json).replace(/([[,])(\{"id":)/g, '$1\n$2')}\n`
 
-/** #doc= の中身（deflate-raw で圧縮した JSON か、JSON そのものの base64url） */
 export const decodeDocLink = async (payload: string): Promise<unknown> => {
   const b64 = decodeURIComponent(payload).replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/')
   const bytes = Uint8Array.from(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, '=')), (ch) => ch.charCodeAt(0))

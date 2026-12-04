@@ -5,14 +5,7 @@ import {
 } from './factory'
 import { NUMBER_FONT } from './fonts'
 
-/**
- * スライドのテンプレート。選ぶたびに新しいIDで作り直す。
- * 余白は左右 132、見出しの小ラベルは y=120 にそろえている。
- */
-
-/** 左右の余白 */
 export const MARGIN = 132
-/** 見出しの小ラベルの位置（いちばん上の文字） */
 export const TOP = 120
 const M = MARGIN
 const W = SLIDE_W - M * 2
@@ -26,7 +19,6 @@ const title = (text: string, y = 190, fontSize = 72) =>
 const body = (text: string, x: number, y: number, w: number, patch = {}) =>
   createText(x, y, { w, h: 200, text, style: textStyle({ fontSize: 36, lineHeight: 1.7, color: PALETTE.ink, ...patch }) })
 
-/** 番号・見出し・本文をまとめたカード（グループ） */
 const card = (x: number, n: string, head: string, text: string, y = 560): SlideObject[] => {
   const groupId = uid()
   return [
@@ -37,7 +29,6 @@ const card = (x: number, n: string, head: string, text: string, y = 560): SlideO
   ]
 }
 
-/** 初回起動時に表示するサンプル */
 export const sampleDocument = (): KsbDocument => ({
   ...emptyDocument(),
   title: 'はじめてのスライド',
@@ -61,7 +52,6 @@ export const sampleDocument = (): KsbDocument => ({
   ],
 })
 
-/** 自己紹介の右半分：項目名と中身 */
 const PROFILE_X = 1020
 const PROFILE = [
   ['所属', '会社名・チーム名'],
@@ -71,7 +61,6 @@ const PROFILE = [
   ['Twitter', '@username'],
 ]
 
-/** シネスコの帯。目にやさしい、黒より少し明るい炭色 */
 const CINEMA_BAND = '#2F2E36'
 
 interface Layout {
@@ -242,7 +231,6 @@ export const LAYOUTS: Layout[] = [
     name: 'シネスコ',
     make: () =>
       createSlide([
-        // 上 15%・下 10% の帯
         createShape('rect', 0, 0, SLIDE_W, 162, { fill: CINEMA_BAND, radius: 0 }),
         createShape('rect', 0, SLIDE_H - 108, SLIDE_W, 108, { fill: CINEMA_BAND, radius: 0 }),
       ]),

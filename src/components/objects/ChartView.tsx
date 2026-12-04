@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { isPieKind, type ChartObject } from '../../model/types'
 import { chartColor } from '../../model/factory'
 
-/** 目盛りをきりのいい数にする */
 const niceScale = (lo: number, hi: number, count = 5) => {
   if (hi === lo) hi = lo + 1
   const raw = (hi - lo) / count
@@ -17,10 +16,8 @@ const niceScale = (lo: number, hi: number, count = 5) => {
 
 const fmt = (v: number) => (Math.abs(v) >= 1e4 ? v.toLocaleString('ja-JP') : String(Math.round(v * 100) / 100))
 
-/** 文字幅のおおよその見積もり（全角は1文字ぶん、半角は0.6文字ぶん） */
 const textWidth = (s: string, fs: number) => [...s].reduce((w, ch) => w + (ch.charCodeAt(0) > 0xff ? fs : fs * 0.6), 0)
 
-/** 先端（y1 の側）だけ角を丸めた棒。y0 は基準線 */
 const barPath = (x: number, y0: number, w: number, y1: number, r: number) => {
   const dir = y1 < y0 ? 1 : -1
   r = Math.min(r, w / 2, Math.abs(y1 - y0))

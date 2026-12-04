@@ -5,10 +5,6 @@ import { currentSlide, useEditor } from '../store/store'
 import { closeModal, updateOne } from '../store/actions'
 import { Icon } from './Icon'
 
-/**
- * グラフのデータを表の形で編集する。
- * grid[0] は見出し行（[0][0] は空き、[0][1..] が系列名）、grid[1..][0] が項目名。
- */
 type Grid = string[][]
 
 const toGrid = (c: ChartObject): Grid => [
@@ -43,7 +39,6 @@ function Editor({ chart }: { chart: ChartObject }) {
     setColors((cs) => cs.filter((_, i) => i !== c - 1))
   }
 
-  /** 表計算ソフトからのコピー（タブ区切り）を、そのセルを起点に流し込む */
   const onPaste = (r: number, c: number) => (e: ClipboardEvent<HTMLInputElement>) => {
     const text = e.clipboardData.getData('text/plain')
     if (!/[\t\n]/.test(text)) return

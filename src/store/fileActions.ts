@@ -25,10 +25,7 @@ const fromRaw = (raw: RawAsset[]): Record<string, Asset> => Object.fromEntries(r
 
 const baseName = (name: string) => name.replace(/\.(ksb|json)$/i, '')
 
-// ── 保存 ──
-
 const writeTo = async (handle: FileSystemFileHandle, bytes: Uint8Array) => {
-  // 再読み込み後に復元したハンドルは、書き込み許可を取り直す必要がある
   if ((await handle.queryPermission?.({ mode: 'readwrite' })) !== 'granted') {
     await handle.requestPermission?.({ mode: 'readwrite' })
   }
@@ -49,7 +46,6 @@ const download = (bytes: Uint8Array, name: string, type = 'application/octet-str
 const markSaved = (doc: KsbDocument, handle: FileSystemFileHandle | null, name: string) =>
   useEditor.setState({ file: { handle, name, savedDoc: doc } })
 
-/** .ksb の読み書き（fflate）は、保存・読み込みのときにだけ読み込む */
 const ksbFile = () => import('../lib/ksbFile')
 
 export const saveAs = async () => {
@@ -63,7 +59,6 @@ export const saveAs = async () => {
       showToast('ダウンロードしました')
       return
     }
-    // ピッカーはクリックの直後にしか開けないので、書き出し処理の読み込みより先に出す
     const handle = await window.showSaveFilePicker({ suggestedName: suggested, types: FILE_TYPES })
     await writeTo(handle, await encode())
     markSaved(doc, handle, handle.name)
@@ -85,8 +80,6 @@ export const save = async () => {
   }
 }
 
-// ── PowerPoint に書き出し ──
-
 const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 
 const dataUrl = (blob: Blob) =>
@@ -97,11 +90,9 @@ const dataUrl = (blob: Blob) =>
     r.readAsDataURL(blob)
   })
 
-/** 書き出しは保存とは別の扱い（未保存の変更の有無は変えない） */
 export const exportPptx = async (fonts: PptxFonts) => {
   const { doc, assets } = get()
   try {
-    // pptxgenjs と変換処理は、書き出すときにだけ読み込む
     const [{ default: Pptx }, { buildPptx, writePptx }] = await Promise.all([
       import('pptxgenjs'),
       import('../lib/pptx'),
@@ -121,8 +112,6 @@ export const exportPptx = async (fonts: PptxFonts) => {
   }
 }
 
-// ── JSON に書き出し（AI に渡して直してもらう） ──
-
 export const exportJson = async () => {
   const { doc, assets } = get()
   const images = Object.fromEntries(await Promise.all([...usedAssetIds(doc)].filter((id) => assets[id]).map(async (id) => [id, await dataUrl(assets[id].blob)])))
@@ -133,13 +122,10 @@ export const exportJson = async () => {
   showToast(mb >= 1 ? `JSONに書き出しました（画像を含むため ${mb.toFixed(1)} MB）` : 'JSONに書き出しました')
 }
 
-// ── 開く ──
-
 const confirmDiscard = () => !isDirty(get()) || window.confirm('ファイルに保存していない変更があります。破棄して続けますか？')
 
 const currentAssets = () => toRaw(get().assets)
 
-/** 直したところがあれば、件数と最初の1つを添える（全部はコンソールに出す） */
 const withWarnings = (text: string, warnings: string[]) => {
   if (!warnings.length) return text
   console.warn(`ksb: 読み込み時に直したところ\n${warnings.join('\n')}`)
@@ -160,7 +146,6 @@ const parseJsonText = (text: string) => {
   }
 }
 
-/** #doc=<base64url> のリンクで開く。読んだらアドレスから消し、あとは普通の文書として自動保存する */
 export const openFromHash = async () => {
   const payload = /^#doc=(.+)/.exec(location.hash)?.[1]
   if (!payload) return
@@ -173,7 +158,6 @@ export const openFromHash = async () => {
   }
 }
 
-/** .ksb（ZIP）か JSON かは中身で見分ける。JSON は .ksb ではないので、ファイル名とハンドルは持たない */
 export const openFile = async (file: File, handle: FileSystemFileHandle | null = null) => {
   if (!confirmDiscard()) return
   const bytes = new Uint8Array(await file.arrayBuffer())
@@ -186,7 +170,6 @@ export const openFile = async (file: File, handle: FileSystemFileHandle | null =
   }
 }
 
-/** キャンバス以外に落とされたファイル：.ksb か .json なら開き、画像なら中央に置く */
 export const installFileDrop = () => {
   window.addEventListener('dragover', (e) => {
     if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
@@ -221,20 +204,14 @@ export const newDocument = () => {
   loadDocument(doc, {}, { handle: null, name: null, savedDoc: doc })
 }
 
-// ── 自動保存（ブラウザ内） ──
-
-/** 画像は1枚ずつ ksb:asset:<id> に保存する（文書を書くたびに画像まで書き直さない） */
 const ASSET_PREFIX = 'ksb:asset:'
 const assetKey = (id: string) => ASSET_PREFIX + id
 
 interface AutosaveData {
   doc: KsbDocument
-  /** 以前の形式では、画像のバイト列も文書と一緒にここに入れていた */
   assets?: { id: string; mime: string; bytes: Uint8Array }[]
   fileName: string | null
-  /** ファイルのハンドルは IndexedDB にそのまま保存できる（Chrome / Edge） */
   handle: FileSystemFileHandle | null
-  /** 自動保存した時点で、ファイルへの保存内容と同じだったか */
   savedToFile: boolean
 }
 
@@ -257,20 +234,14 @@ export const restoreAutosave = async (): Promise<boolean> => {
   }
 }
 
-/** 編集の手が止まってから保存するまでの待ち時間 */
 const AUTOSAVE_DELAY = 600
 
 let timer: number | undefined
 let lastDoc: KsbDocument | null = null
 let lastFile: unknown = null
 
-/** idb-keyval の既定の保存先。1つのトランザクションで読み書きするために直接開く */
 const idbStore = createStore('keyval-store', 'keyval')
 
-/**
- * 文書と、まだない画像を書き、使わなくなった画像を消す。
- * どの画像があるかは同じトランザクションの中で調べる（別のタブが同じ場所に書いて画像を消していることがある）
- */
 const writeAutosave = () => {
   timer = undefined
   const { doc, assets, file } = get()
@@ -288,7 +259,6 @@ const writeAutosave = () => {
   }).catch(() => showToast('自動保存に失敗しました'))
 }
 
-/** 待っている保存があれば、待たずにすぐ書く */
 const flushAutosave = () => {
   if (timer === undefined) return
   window.clearTimeout(timer)
@@ -303,14 +273,10 @@ export const startAutosave = () => {
     window.clearTimeout(timer)
     timer = window.setTimeout(writeAutosave, AUTOSAVE_DELAY)
   })
-  // タブを閉じる・再読み込みする・別のタブやアプリに移るときは、待ち時間の途中でもすぐ保存する。
-  // Chrome は pagehide で始めた IndexedDB の書き込みを捨てるので、間に合う beforeunload で書き始める
   window.addEventListener('beforeunload', flushAutosave)
   window.addEventListener('pagehide', flushAutosave)
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushAutosave())
 }
-
-// ── ブラウザを操作する AI 向けの API（使い方は public/llms.txt） ──
 
 declare global {
   interface Window {
@@ -321,9 +287,7 @@ declare global {
 export const installApi = () => {
   window.ksb = {
     docs: new URL('llms.txt', document.baseURI).href,
-    /** 画像は assetId だけ（中身はこのページにあり、loadDocument でそのまま使える） */
     getDocument: () => toJson(get().doc),
-    /** 文書をまるごと置き換える。1回の編集として履歴に積むので、⌘Z で戻せる */
     loadDocument: async (input) => {
       const { doc, assets, warnings } = await parseDocument(typeof input === 'string' ? parseJsonText(input) : input, currentAssets())
       useEditor.setState({ assets: { ...fromRaw(assets.filter((a) => !get().assets[a.id])), ...get().assets } })

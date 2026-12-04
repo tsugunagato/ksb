@@ -31,7 +31,6 @@ const useElementSize = () => {
   return [ref, size] as const
 }
 
-// 描いた時点でキーを受け付ける（Preact の useEffect は描画の後まで遅れ、その間の ← → を取りこぼす）
 const useKeys = (win: Window) =>
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -41,7 +40,6 @@ const useKeys = (win: Window) =>
     return () => win.removeEventListener('keydown', onKey)
   }, [win])
 
-/** 動きが止まって2秒でカーソルを隠す */
 const useIdle = (win: Window) => {
   const [idle, setIdle] = useState(false)
   useEffect(() => {
@@ -61,7 +59,6 @@ const useIdle = (win: Window) => {
   return idle
 }
 
-/** 観客に見せる画面。全画面発表と、発表者ビューの別ウィンドウで共通 */
 function Show({ win, onClick }: { win: Window; onClick?: () => void }) {
   const slides = useEditor((s) => s.doc.slides)
   const index = useEditor((s) => s.presentIndex)
@@ -84,7 +81,6 @@ function FullscreenShow() {
   useKeys(window)
   useEffect(() => {
     document.documentElement.requestFullscreen?.().catch(() => {})
-    // ブラウザの Esc で全画面が解除されたら発表も終える
     const onChange = () => {
       if (!document.fullscreenElement) stopPresentation()
     }
@@ -93,8 +89,6 @@ function FullscreenShow() {
   }, [])
   return <Show win={window} />
 }
-
-// ── 発表者ビュー ──
 
 const formatTime = (ms: number) => {
   const s = Math.floor(ms / 1000)
@@ -138,7 +132,6 @@ function Audience({ win }: { win: Window }) {
   )
 }
 
-/** 観客用の別ウィンドウを開き、同じ React ツリーから描画する */
 const useAudienceWindow = () => {
   const [target, setTarget] = useState<{ win: Window; root: HTMLElement } | null>(null)
   useEffect(() => {
@@ -224,8 +217,6 @@ export function Presentation() {
   return null
 }
 
-// ── PDF 書き出し（印刷） ──
-
 export function PrintView() {
   const slides = useEditor((s) => s.doc.slides)
   const title = useEditor((s) => s.doc.title)
@@ -243,7 +234,7 @@ export function PrintView() {
       await document.fonts.ready
       await Promise.all([...ref.current!.querySelectorAll('img')].map((img) => img.decode().catch(() => {})))
       if (cancelled) return
-      document.title = title // 保存されるPDFのファイル名になる
+      document.title = title
       window.addEventListener('afterprint', done, { once: true })
       window.print()
     })()

@@ -1,4 +1,3 @@
-// File System Access API（Chrome / Edge）。TypeScript の標準型に含まれない部分だけを宣言する
 interface FilePickerAcceptType {
   description?: string
   accept: Record<string, string[]>

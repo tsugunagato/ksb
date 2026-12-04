@@ -17,8 +17,6 @@ import {
 } from '../store/actions'
 import { Icon, type IconName } from './Icon'
 
-// ── 小さな部品 ──
-
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="ctx-sec">
@@ -36,8 +34,6 @@ function IconButton({ icon, title, onClick, on }: { icon: IconName; title: strin
   )
 }
 
-/** Enter か フォーカスを外したときに確定。↑↓で step ずつ、Shift で10倍ずつ */
-/** 押したまま横に動かすと値が変わる距離（px）。Shift で10倍 */
 const SCRUB_PX = 2
 
 function NumberField({ label, value, onCommit, disabled, step = 1, stepper = false }: {
@@ -46,13 +42,10 @@ function NumberField({ label, value, onCommit, disabled, step = 1, stepper = fal
   onCommit: (v: number) => void
   disabled?: boolean
   step?: number
-  /** − と ＋ のボタンを付ける */
   stepper?: boolean
 }) {
-  // step の桁に丸める（0.1 なら小数1桁）
   const digits = step < 1 ? String(step).split('.')[1].length : 0
   const snap = (v: number) => Number((Math.round(v / step) * step).toFixed(digits))
-  // 打ちかけの文字。確定したら捨てて、保存された値（丸めや下限を通った値）を見せる
   const [draft, setDraft] = useState<string | null>(null)
   const commit = (v: string) => {
     const n = Number(v)
@@ -64,15 +57,12 @@ function NumberField({ label, value, onCommit, disabled, step = 1, stepper = fal
     onCommit(snap(value + steps * step))
   }
 
-  // 欄を押したまま横に動かすと値を変える。動かさずに離したら、ふつうに入力する
   const stopScrub = useRef<(() => void) | null>(null)
-  // 動かしている途中で欄が消えても（選択が変わったなど）、ドラッグを閉じる
   useEffect(() => () => stopScrub.current?.(), [])
   const onPointerDown = (e: React.PointerEvent<HTMLLabelElement>) => {
     const input = e.currentTarget.querySelector('input')!
     if (disabled || e.button !== 0 || (e.target as Element).closest('button')) return
     if (document.activeElement === input) {
-      // 入力中にラベルを押してもフォーカスを外さない（入力欄の中はふつうに選択できる）
       if (e.target !== input) e.preventDefault()
       return
     }
@@ -85,7 +75,6 @@ function NumberField({ label, value, onCommit, disabled, step = 1, stepper = fal
     let scrubbing = false
     let last = origin
     const move = (ev: PointerEvent) => {
-      // Shift を押した・離したときは、そこを起点に測り直す（それまでの距離が10倍されて跳ばないように）
       if (ev.shiftKey !== shift) {
         shift = ev.shiftKey
         originX = ev.clientX
@@ -114,13 +103,11 @@ function NumberField({ label, value, onCommit, disabled, step = 1, stepper = fal
     }
     stopScrub.current = stop
     area.addEventListener('pointermove', move)
-    // 離したとき・取り消されたとき・捕まえが外れたときのどれでも1回だけ来る
     area.addEventListener('lostpointercapture', up)
   }
 
   return (
     <label className={`num${disabled ? ' is-disabled' : ''}${stepper ? ' has-stepper' : ''}`} onPointerDown={onPointerDown}
-      // ラベルを押すと入力欄にフォーカスが移るが、それは押したまま動かさなかったときだけ自分で行う
       onClick={(e) => !(e.target as Element).closest('button') && e.preventDefault()}
     >
       <span>{label}</span>
@@ -189,7 +176,6 @@ function Swatches({ value, onPick, allowTransparent = true }: { value: string; o
 
 const KIND_ORDER = Object.keys(FONT_KINDS) as FontKind[]
 
-/** 書体の一覧。対応するブラウザでは、名前をそれぞれの書体で見せる */
 function FontPicker({ value, onPick }: { value: FontFamily; onPick: (f: FontFamily) => void }) {
   return (
     <label className="select font-select">
@@ -215,8 +201,6 @@ function FontPicker({ value, onPick }: { value: FontFamily; onPick: (f: FontFami
     </label>
   )
 }
-
-// ── 選択中のオブジェクト ──
 
 const ALIGNS: { kind: AlignKind; icon: IconName; label: string }[] = [
   { kind: 'left', icon: 'al-l', label: '左揃え' },
@@ -245,8 +229,6 @@ const setTextStyle = (fn: (s: Draft<TextStyle>) => void) =>
   updateSelected((o) => {
     if (hasStyle(o)) fn(o.style)
   })
-
-// ── 種類ごとの設定 ──
 
 const FITS: { v: ImageObject['fit']; label: string }[] = [
   { v: 'cover', label: '枠いっぱい' },
@@ -485,8 +467,6 @@ function ObjectPanel({ objs }: { objs: SlideObject[] }) {
   )
 }
 
-// ── 何も選んでいないとき：スライドの設定 ──
-
 function SlidePanel() {
   const slide = useEditor((s) => currentSlide(s))
   const slideNumbers = useEditor((s) => s.doc.slideNumbers)
@@ -512,7 +492,6 @@ function SlidePanel() {
         {slideNumbers && <Toggle label="このスライドでは隠す" on={slide.hideNumber} onChange={(v) => updateSlide((s) => { s.hideNumber = v })} />}
       </Section>
       <Section title="発表者ノート">
-        {/* スライドか、元に戻すなどでノートが変わったら作り直す（前のスライドのノートを一瞬でも見せない） */}
         <textarea
           key={`${slide.id}:${slide.notes}`}
           className="notes"

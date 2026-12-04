@@ -16,9 +16,6 @@ const selectedObjects = (): SlideObject[] => {
   return currentSlide().objects.filter((o) => sel.has(o.id))
 }
 
-// ── 選択 ──
-
-/** グループに属していれば、グループ全体のIDを返す */
 export const expandGroup = (id: string, slide: Slide = currentSlide()): string[] => {
   const o = slide.objects.find((x) => x.id === id)
   if (!o?.groupId) return [id]
@@ -44,8 +41,6 @@ export const startEditing = (id: string, cell: [number, number] | null = null) =
   set({ editing: { id, cell: obj?.type === 'table' ? (cell ?? [0, 0]) : null }, selection: [id] })
 }
 
-// ── オブジェクト ──
-
 export const addObjects = (objs: SlideObject[]) => {
   commit((d) => {
     draftSlide(d).objects.push(...objs)
@@ -60,7 +55,6 @@ export const updateObjects = (ids: string[], fn: (o: Draft<SlideObject>) => void
   })
 }
 
-/** 種類を確かめてから、1つのオブジェクトを書き換える */
 export const updateOne = <K extends SlideObject['type']>(id: string, type: K, fn: (o: Draft<Extract<SlideObject, { type: K }>>) => void) =>
   updateObjects([id], (o) => {
     if (o.type === type) fn(o as Draft<Extract<SlideObject, { type: K }>>)
@@ -78,10 +72,6 @@ export const deleteSelection = () => {
   clearSelection()
 }
 
-/**
- * 複製時に groupId を付け替えて、元のグループと混ざらないようにする。
- * 線のつながりは、相手も一緒に複製したときだけ複製先へ付け替える
- */
 const cloneAll = (objs: SlideObject[], dx: number, dy: number) => {
   const groupMap = new Map<string, string>()
   const idMap = new Map<string, string>()
@@ -138,14 +128,11 @@ export const nudge = (dx: number, dy: number) =>
     o.y += dy
   })
 
-// ── 整列・配置 ──
-
 export type AlignKind = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom'
 
 export const align = (kind: AlignKind) => {
   const objs = selectedObjects()
   if (!objs.length) return
-  // 1つ（または1グループ）ならスライドに、複数なら選択範囲に揃える
   const moveAsOne = new Set(objs.map((o) => o.groupId ?? o.id)).size === 1
   const box = boundsOf(objs)
   const target: Rect = moveAsOne ? { x: 0, y: 0, w: SLIDE_W, h: SLIDE_H } : box
@@ -193,8 +180,6 @@ export const distribute = (axis: 'x' | 'y') => {
   })
 }
 
-// ── グループ・重なり順 ──
-
 export const groupSelection = () => {
   if (get().selection.length < 2) return
   const groupId = uid()
@@ -221,7 +206,6 @@ export const moveLayer = (kind: LayerMove) => {
     if (kind === 'front') s.objects = [...rest, ...picked]
     else if (kind === 'back') s.objects = [...picked, ...rest]
     else {
-      // 1段ずつ：選択の外側にある隣の1つと入れ替える
       const idx = objs.map((o, i) => (sel.has(o.id) ? i : -1)).filter((i) => i >= 0)
       const arr = [...objs]
       if (kind === 'forward') {
@@ -239,8 +223,6 @@ export const moveLayer = (kind: LayerMove) => {
     }
   })
 }
-
-// ── スライド ──
 
 export const goToSlide = (id: string) => set({ slideId: id, selection: [], editing: null })
 
@@ -300,8 +282,6 @@ export const setSlideNumbers = (on: boolean) =>
     d.slideNumbers = on
   })
 
-// ── 画像 ──
-
 export const readImageSize = (url: string) =>
   new Promise<{ w: number; h: number }>((resolve, reject) => {
     const img = new Image()
@@ -315,7 +295,6 @@ export const addImageFiles = async (files: File[], at?: { x: number; y: number }
   if (!images.length) return
   const objs: SlideObject[] = []
   for (const [i, file] of images.entries()) {
-    // 元のファイルが後で変わっても困らないように、中身を写しておく
     const asset = addAsset(new Blob([await file.arrayBuffer()], { type: file.type }))
     const size = await readImageSize(asset.url).catch(() => ({ w: 800, h: 600 }))
     const scale = Math.min(1, (SLIDE_W * 0.6) / size.w, (SLIDE_H * 0.6) / size.h)
@@ -330,9 +309,6 @@ export const addImageFiles = async (files: File[], at?: { x: number; y: number }
 
 export const pickImages = async () => addImageFiles(await pickFiles('image/*', true))
 
-// ── 表・グラフ・コードの挿入 ──
-
-/** スライドの中央に置く */
 const placeCenter = <T extends SlideObject>(obj: T): T => ({
   ...obj,
   x: Math.round((SLIDE_W - obj.w) / 2),
@@ -347,8 +323,6 @@ export const insertCode = () => {
   startEditing(obj.id)
 }
 
-// ── 表の行と列 ──
-
 export const addTableRow = (id: string) =>
   updateOne(id, 'table', (t) => {
     t.rows.push(t.cols.map(() => ''))
@@ -362,7 +336,6 @@ export const removeTableRow = (id: string) =>
 export const addTableCol = (id: string) =>
   updateOne(id, 'table', (t) => {
     const n = t.cols.length + 1
-    // 既存の列を少しずつ狭めて、新しい列に平均の幅を割り当てる
     t.cols = [...t.cols.map((c) => (c * (n - 1)) / n), 1 / n]
     t.rows.forEach((r, ri) => r.push(ri === 0 && t.header ? `見出し${n}` : ''))
   })

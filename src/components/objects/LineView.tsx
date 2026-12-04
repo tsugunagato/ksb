@@ -1,10 +1,8 @@
 import type { LineEnd, LineObject } from '../../model/types'
 import { lineEnds } from '../../model/types'
 
-/** 端の飾りの大きさ（線の太さに比例） */
 const arrowSize = (sw: number) => Math.max(14, sw * 3.2)
 
-/** 端の飾りのぶんだけ線を縮める量 */
 const inset = (end: LineEnd, sw: number) => (end === 'arrow' ? arrowSize(sw) * 0.8 : 0)
 
 function EndMark({ kind, x, y, angle, sw, color }: { kind: LineEnd; x: number; y: number; angle: number; sw: number; color: string }) {
@@ -16,7 +14,6 @@ function EndMark({ kind, x, y, angle, sw, color }: { kind: LineEnd; x: number; y
   return <polygon points={`${x},${y} ${p(0.45, s)} ${p(-0.45, s)}`} fill={color} stroke={color} strokeWidth={sw * 0.5} strokeLinejoin="round" />
 }
 
-/** 線・矢印。座標はオブジェクトの左上を原点にして描く */
 export function LineView({ obj }: { obj: LineObject }) {
   const { x1, y1, x2, y2 } = lineEnds(obj)
   const ax = x1 - obj.x

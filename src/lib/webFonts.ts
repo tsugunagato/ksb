@@ -4,11 +4,6 @@ import { CODE_FONT, DEFAULT_FONT, FONTS, NUMBER_FONT, fontCss, fontOf, googleSpe
 import { SLIDE_NUMBER } from '../model/factory'
 import { useEditor } from '../store/store'
 
-/**
- * Google Fonts の読み込み。文書で使っている書体だけを、使われたときに <link> で足す。
- * 日本語の書体は字の範囲ごとに分かれていて、ブラウザは描く字の入った範囲だけを取りに行く
- */
-
 const CSS2 = 'https://fonts.googleapis.com/css2'
 
 const addStylesheet = (href: string) =>
@@ -16,14 +11,12 @@ const addStylesheet = (href: string) =>
     const link = document.createElement('link')
     link.rel = 'stylesheet'
     link.href = href
-    // 読めなくても代わりの書体で描けるので、待つのはどちらでも終わりにする
     link.onload = link.onerror = () => resolve()
     document.head.appendChild(link)
   })
 
 const loading = new Map<FontFamily, Promise<void>>()
 
-/** 書体の stylesheet を読み込む（1つの書体につき1回） */
 const ensureFont = (family: FontFamily) => {
   let p = loading.get(family)
   if (!p) {
@@ -38,7 +31,6 @@ interface FontUse {
   text: string
 }
 
-/** 文書が書体ごとに使っている太さと文字 */
 const fontUses = (doc: KsbDocument) => {
   const uses = new Map<FontFamily, FontUse>()
   const add = (family: FontFamily, weight: number, text: string) => {
@@ -61,7 +53,6 @@ const fontUses = (doc: KsbDocument) => {
   return uses
 }
 
-/** 文書の字を描くのに要る書体がすべて読み込まれたら終わる（発表・PDF の前に待つ） */
 export const documentFontsReady = async (doc: KsbDocument) => {
   await Promise.all(
     [...fontUses(doc)].map(async ([family, u]) => {
@@ -72,7 +63,6 @@ export const documentFontsReady = async (doc: KsbDocument) => {
   )
 }
 
-/** 画面の文字の書体（tokens.css の --font-ui）と、文書が変わるたびに新しく使われた書体を読み込む。描画は待たせない */
 export const startFontLoading = () => {
   ensureFont(NUMBER_FONT)
   ensureFont(DEFAULT_FONT)
@@ -88,7 +78,6 @@ export const startFontLoading = () => {
 
 let previews: Promise<void> | null = null
 
-/** 書体の一覧で、それぞれの名前をその書体で見せるための分だけ（名前の字だけ）を読み込む */
 export const loadFontPreviews = () => {
   previews ??= addStylesheet(
     `${CSS2}?${FONTS.map((f) => `family=${f.family.replace(/ /g, '+')}`).join('&')}&text=${encodeURIComponent([...new Set(FONTS.map((f) => f.label).join(''))].join(''))}&display=swap`,

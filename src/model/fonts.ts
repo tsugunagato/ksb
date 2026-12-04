@@ -1,17 +1,7 @@
-/**
- * 選べる書体。どれも Google Fonts で配布されている SIL Open Font License の書体。
- * 文書には family（書体名）だけを保存し、CSS・読み込み・PowerPoint での書体名はこの表から決める。
- */
-
 export type FontKind = 'gothic' | 'rounded' | 'mincho' | 'display' | 'latin' | 'mono'
 
 const SANS = 'sans-serif, "Hiragino Sans", "Yu Gothic"'
 
-/**
- * 種類ごとの見出しと、PowerPoint に「どのPCでも同じに見えるフォント」で書き出すときの書体。
- * fallback は書体が届く前・届かないときに使う。日本語の字は OS の日本語書体を名指しで描く
- * （名指しがないと、ブラウザが字ごとに代わりの書体を探し、最初の描画が数十ms遅れる）
- */
 export const FONT_KINDS: Record<FontKind, { label: string; system: string; fallback: string }> = {
   gothic: { label: 'ゴシック', system: 'Yu Gothic', fallback: SANS },
   rounded: { label: '丸ゴシック', system: 'Yu Gothic', fallback: SANS },
@@ -25,7 +15,6 @@ interface FontDef {
   family: string
   label: string
   kind: FontKind
-  /** Google Fonts から読み込む太さ（その書体にあるものだけ） */
   weights: readonly number[]
 }
 
@@ -52,28 +41,20 @@ type Font = (typeof FONTS)[number]
 const BY_FAMILY = new Map<string, Font>(FONTS.map((f) => [f.family, f]))
 
 export const DEFAULT_FONT: FontFamily = 'Zen Kaku Gothic New'
-/** 数字や英字の見出しに使う書体 */
 export const NUMBER_FONT: FontFamily = 'Inter'
-/** コードブロックの書体 */
 export const CODE_FONT: FontFamily = 'JetBrains Mono'
 
 export const fontOf = (family: FontFamily): Font => BY_FAMILY.get(family)!
 
-/** 描画に使う font-family。日本語の字がない欧文書体は、日本語を既定の書体で描く */
 export const fontCss = (family: FontFamily) => {
   const f = fontOf(family)
   const ja = f.kind === 'latin' || f.kind === 'mono' ? `, "${DEFAULT_FONT}"` : ''
   return `"${f.family}"${ja}, ${FONT_KINDS[f.kind].fallback}`
 }
 
-/**
- * 保存されていた font-family を書体名にする。読み込むときに一度だけ通す。知らない書体なら undefined。
- * 以前の文書は CSS の並び（'"Zen Kaku Gothic New", "Inter", sans-serif'）を持っていたので、先頭の書体で決める。
- */
 export const parseFontFamily = (raw: unknown): FontFamily | undefined => {
   const first = typeof raw === 'string' ? raw.split(',')[0].trim().replace(/^["']|["']$/g, '') : ''
   return BY_FAMILY.get(first)?.family
 }
 
-/** Google Fonts の css2 の family 指定（例 'Zen+Kaku+Gothic+New:wght@400;500;700;900'） */
 export const googleSpec = (f: Font) => `${f.family.replace(/ /g, '+')}:wght@${f.weights.join(';')}`

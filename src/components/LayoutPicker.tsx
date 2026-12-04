@@ -7,10 +7,8 @@ import { SlideView } from './SlideView'
 
 const THUMB_W = 176
 
-/** スライドを追加するときに選ぶテンプレートの一覧 */
 export function LayoutPicker() {
   const open = useEditor((s) => s.modal?.kind === 'layouts')
-  // 見本は開くたびに作る（IDは追加するときに作り直す）
   const previews = useMemo(() => (open ? LAYOUTS.map((l) => ({ ...l, slide: l.make() })) : []), [open])
 
   if (!open) return null

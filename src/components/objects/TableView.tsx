@@ -13,7 +13,6 @@ interface CellEditorProps {
   onResize: () => void
 }
 
-/** 編集中のセル。Tab で右へ、Enter で下へ、Esc で終了 */
 function CellEditor({ id, row, col, initial, onResize }: CellEditorProps) {
   const ref = useRef<HTMLDivElement>(null)
   const latest = useRef(initial)
@@ -22,7 +21,6 @@ function CellEditor({ id, row, col, initial, onResize }: CellEditorProps) {
     const el = ref.current!
     el.textContent = initial
     focusAll(el)
-    // ほかのセルへ移ったときや編集を終えたときに確定する
     return () => setCell(id, row, col, latest.current)
   }, [])
 
@@ -59,7 +57,6 @@ function CellEditor({ id, row, col, initial, onResize }: CellEditorProps) {
         if (e.key === 'Tab') {
           e.preventDefault()
           const i = row * cols + col + (e.shiftKey ? -1 : 1)
-          // 最後のセルで Tab を押したら行を足す
           if (i >= rows * cols) {
             setCell(id, row, col, latest.current)
             addTableRow(id)

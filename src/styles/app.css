@@ -15,8 +15,6 @@ button:disabled { cursor: default; opacity: .35; }
 .dim { color: var(--faint); }
 
 .app, .editor { position: absolute; inset: 0; }
-
-/* ── 浮かぶ部品の共通 ── */
 .float {
   position: absolute;
   z-index: 10;
@@ -31,8 +29,6 @@ button:disabled { cursor: default; opacity: .35; }
 }
 .ibtn:not(:disabled):hover { background: var(--hover); color: var(--text); }
 .sep { width: 1px; height: 18px; background: var(--line-strong); margin: 0 4px; }
-
-/* 左上：ファイル */
 .file-pill { top: 16px; left: 16px; display: flex; align-items: center; padding: 6px 14px; max-width: 360px; }
 .file-meta { min-width: 0; display: flex; flex-direction: column; }
 .title, .title-input {
@@ -44,9 +40,6 @@ button:disabled { cursor: default; opacity: .35; }
 .title-input { border: 0; outline: 2px solid var(--accent); background: var(--float-solid); width: 260px; }
 .file-meta small { color: var(--muted); font-size: 11px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .file-meta small.is-dirty { color: var(--accent); }
-
-/* 右上：操作 */
-/* ファイルメニューが設定パネルの下に隠れないよう、ほかの浮かぶ部品より上に置く */
 .actions { top: 16px; right: 16px; display: flex; align-items: center; gap: 2px; padding: 4px; z-index: 11; }
 .actions .pill-btn { --pill-size: 32px; width: 32px; height: 32px; border-radius: 9px; color: var(--muted); }
 .play {
@@ -66,14 +59,9 @@ button:disabled { cursor: default; opacity: .35; }
 .menu-item .ic { color: var(--muted); }
 .menu-item kbd { margin-left: auto; font: 500 11px/1 var(--font-num); color: var(--faint); }
 .menu-sep { height: 1px; background: var(--line); margin: 4px 6px; }
-
-/* 左：ツール */
 .tools { left: 16px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 2px; padding: 5px; }
 .tools .pill-btn { --pill-size: 38px; width: 38px; height: 38px; border-radius: var(--r-md); color: var(--muted); }
 .tools .sep { width: auto; height: 1px; margin: 4px 6px; }
-
-/* ── ホバーで角丸がのびて名前を見せるボタン（PillButton）。.to-right は右へ、.to-left は右端を残して左へ ── */
-/* のびた部分はパネルの外（キャンバスの上）に出るので、不透明な地と影をつける */
 .pill-btn { position: relative; flex: none; }
 .pill-btn:is(:hover, :focus-visible) { z-index: 1; }
 .pill-btn:focus-visible { outline: none; }
@@ -107,8 +95,6 @@ button:disabled { cursor: default; opacity: .35; }
 @media (prefers-reduced-motion: reduce) {
   .pill, .pill-label { transition: none; }
 }
-
-/* 右：設定 */
 .ctx {
   right: 16px; top: 50%; transform: translateY(-50%);
   width: 252px; max-height: calc(100vh - 200px); overflow: auto; padding: 6px;
@@ -135,7 +121,6 @@ button:disabled { cursor: default; opacity: .35; }
 .text-row .seg button { width: 30px; flex: none; }
 .nums { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .nums.one { grid-template-columns: 1fr; }
-/* 文字の大きさ（− ＋ 付き）を広く、行間を狭く */
 .nums.size-row { grid-template-columns: 3fr 2fr; }
 .num {
   height: 30px; border-radius: var(--r-sm); background: var(--field);
@@ -146,7 +131,6 @@ button:disabled { cursor: default; opacity: .35; }
 .num:focus-within { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px var(--accent-soft); }
 .num.is-disabled { opacity: .45; }
 .num:not(:focus-within):not(.is-disabled), .num:not(:focus-within):not(.is-disabled) input { cursor: ew-resize; }
-/* 横のドラッグは値の変更に使い、縦はパネルのスクロールに残す */
 .num { touch-action: pan-y; }
 .num.has-stepper { gap: 2px; padding-right: 4px; }
 .num.has-stepper span { min-width: 0; margin-right: 4px; }
@@ -172,7 +156,6 @@ button:disabled { cursor: default; opacity: .35; }
 .select select { appearance: none; flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font-size: 12.5px; cursor: pointer; }
 .select .ic { position: absolute; right: 8px; pointer-events: none; color: var(--muted); }
 .select:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
-/* 書体の一覧：対応するブラウザ（Chrome 135 以降）では、名前をそれぞれの書体で見せる */
 .font-select select { font-size: 14px; }
 .font-select select, .font-select ::picker(select) { appearance: base-select; }
 .font-select select::picker-icon { display: none; }
@@ -199,12 +182,10 @@ button:disabled { cursor: default; opacity: .35; }
   background: var(--field); padding: 8px 10px; line-height: 1.6; outline: none;
 }
 .notes:focus { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent); }
-
-/* 下：フィルムストリップ */
 .film {
   bottom: 16px; left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 8px; padding: 8px;
-  max-width: calc(100vw - 2 * 196px); /* 右下の表示倍率（幅 185px）と重ならない */
+  max-width: calc(100vw - 2 * 196px);
 }
 .film-list { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; }
 .thumb { position: relative; flex: none; cursor: pointer; border-radius: 7px; }
@@ -228,24 +209,18 @@ button:disabled { cursor: default; opacity: .35; }
 .drop-mark.after { right: -6px; }
 .film .add { width: 40px; height: 65px; flex: none; border-radius: var(--r-sm); display: grid; place-items: center; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .film .add:hover { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
-
-/* 右下：表示倍率 */
 .zoom { right: 16px; bottom: 16px; display: flex; align-items: center; gap: 2px; padding: 4px; }
 .zoom-value { width: 52px; font: 500 12px/1 var(--font-num); color: var(--muted); height: 32px; border-radius: 8px; text-align: center; }
 .zoom-value:hover { background: var(--hover); color: var(--text); cursor: text; }
 .zoom-input, .zoom-input:hover { border: 0; outline: none; padding: 0; background: var(--float-solid); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px var(--accent-soft); }
 .zoom .sep { margin: 0 2px; }
 .zoom .ibtn.is-on { background: var(--accent-soft); color: var(--accent); }
-
-/* お知らせ */
 .toast {
   position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 100;
   padding: 8px 14px; border-radius: 99px; background: var(--text); color: var(--bg);
   font-size: 12.5px; box-shadow: var(--sh); animation: toast-in .2s ease-out;
 }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -6px); } }
-
-/* ── キャンバス ── */
 .stage {
   position: absolute; inset: 0; overflow: auto; display: flex;
   background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
@@ -259,11 +234,8 @@ button:disabled { cursor: default; opacity: .35; }
 .stage-inner { margin: auto; }
 .canvas { position: relative; }
 .canvas-slide { border-radius: 4px; box-shadow: var(--sh-slide); }
-
-/* スライドの描画（編集・サムネイル・発表・印刷で共通） */
 .slide-frame { position: relative; overflow: hidden; flex: none; }
 .slide-surface { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-/* ページ番号。位置と文字は SlideView が SLIDE_NUMBER から決める */
 .slide-number { position: absolute; text-align: right; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
 .obj { position: absolute; }
 .obj-text { white-space: pre-wrap; overflow-wrap: break-word; }
@@ -273,8 +245,6 @@ button:disabled { cursor: default; opacity: .35; }
 .obj-image img { width: 100%; height: 100%; display: block; user-select: none; }
 .placeholder { opacity: .35; }
 .editable { user-select: text; -webkit-user-select: text; outline: none; white-space: pre-wrap; cursor: text; min-height: 1em; caret-color: var(--select); }
-
-/* コードブロック（スライドの中身なので、UIのライト／ダークとは関係なく色を固定） */
 .obj-code {
   font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-ligatures: none; line-height: 1.6; tab-size: 2; overflow: hidden;
   background: var(--code-background); color: var(--code-text);
@@ -304,16 +274,12 @@ button:disabled { cursor: default; opacity: .35; }
 .code-light .code-input::selection { background: color-mix(in srgb, var(--code-keyword) 22%, transparent); }
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: 700; }
-
-/* 表 */
 .tbl { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 .tbl td { border-bottom: 2px solid var(--tbl-line); vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; position: relative; }
 .tbl tr.is-head td { font-weight: 700; border-bottom-color: transparent; }
 .tbl tr.is-head td:first-child { border-radius: 12px 0 0 12px; }
 .tbl tr.is-head td:last-child { border-radius: 0 12px 12px 0; }
 .tbl td.is-editing { box-shadow: inset 0 0 0 3px var(--select); border-radius: 4px; }
-
-/* グラフ */
 .obj-chart { display: flex; flex-direction: column; }
 .chart-legend { display: flex; align-items: center; flex: none; white-space: nowrap; overflow: hidden; }
 .chart-legend span { display: inline-flex; align-items: center; }
@@ -324,13 +290,9 @@ button:disabled { cursor: default; opacity: .35; }
 .chart-base { stroke: currentColor; stroke-opacity: .5; stroke-width: 2; }
 .chart-svg .chart-val { font-weight: 700; }
 .chart-svg .chart-pie-val { fill: #fff; font-weight: 700; }
-
-/* 線・矢印（外接矩形が細くても掴めるように、線の周りに当たり判定を持たせる） */
 .obj-line { pointer-events: none; }
 .line-svg { display: block; overflow: visible; }
 .line-hit { stroke: transparent; pointer-events: stroke; }
-
-/* 選択・ガイド（画面の座標で描くので、拡大しても太さが変わらない） */
 .overlay { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
 .hover-outline, .sel-item { position: absolute; box-shadow: 0 0 0 1px var(--select); }
 .hover-outline { opacity: .6; }
@@ -383,8 +345,6 @@ button:disabled { cursor: default; opacity: .35; }
 .draft { position: absolute; box-shadow: 0 0 0 1.5px var(--select); background: var(--select-soft); }
 .draft-ellipse { border-radius: 50%; }
 .draft-text { background: none; box-shadow: 0 0 0 1px var(--select); }
-
-/* ── 発表 ── */
 .show {
   position: fixed; inset: 0; z-index: 200; background: #000;
   display: grid; place-items: center; cursor: default;
@@ -427,8 +387,6 @@ button:disabled { cursor: default; opacity: .35; }
 }
 .pv-foot { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; }
 .pv-foot .ibtn { width: 56px; height: 40px; background: var(--float-solid); box-shadow: var(--sh); }
-
-/* ── 印刷（PDF 書き出し） ── */
 .print-root { position: fixed; left: -100000px; top: 0; }
 @page { size: 1920px 1080px; margin: 0; }
 @media print {
@@ -439,8 +397,6 @@ button:disabled { cursor: default; opacity: .35; }
   .print-page { width: 1920px; height: 1080px; break-after: page; overflow: hidden; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
-
-/* ── ダイアログ ── */
 .modal-back {
   position: fixed; inset: 0; z-index: 150; display: grid; place-items: center;
   background: rgba(20, 18, 28, .28); animation: fade-in .15s ease-out;
@@ -461,8 +417,6 @@ button:disabled { cursor: default; opacity: .35; }
 .btn:hover { background: var(--hover); color: var(--text); }
 .btn.primary { background: var(--text); color: var(--bg); }
 .btn.primary:hover { opacity: .9; }
-
-/* PowerPoint に書き出すときのフォントの選択 */
 .pptx-dialog { width: 460px; }
 .choice-list { display: flex; flex-direction: column; gap: 8px; padding: 4px 16px 4px; }
 .choice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: var(--r-md); text-align: left; box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -495,8 +449,6 @@ button:disabled { cursor: default; opacity: .35; }
 .add-col button { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .add-col button:hover, .add-row:hover { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .add-row { margin: 10px 0 2px; height: 30px; padding: 0 12px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 12.5px; }
-
-/* テンプレートの一覧（スライド一覧の上に出す） */
 .picker-back { position: fixed; inset: 0; z-index: 40; }
 .layout-picker {
   bottom: 112px; left: 50%; transform: translateX(-50%); padding: 14px 14px 16px;

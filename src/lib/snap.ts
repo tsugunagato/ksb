@@ -1,14 +1,8 @@
 import type { Rect } from '../model/types'
 import { SLIDE_H, SLIDE_W } from '../model/types'
 
-/**
- * スナップの計算。
- * x軸とy軸は同じ処理なので、矩形を「主軸」と「交差軸」の区間に置き換えて1本のコードで扱う。
- */
-
 type Axis = 'x' | 'y'
 
-/** axis='x' なら x=pos の縦線（交差軸 from〜to の範囲に引く） */
 interface LineGuide {
   kind: 'line'
   axis: Axis
@@ -17,7 +11,6 @@ interface LineGuide {
   to: number
 }
 
-/** axis='x' なら x=from〜to の横向きの間隔表示（交差軸 at の位置） */
 interface GapGuide {
   kind: 'gap'
   axis: Axis
@@ -29,18 +22,16 @@ interface GapGuide {
 export type Guide = LineGuide | GapGuide
 
 interface Span {
-  a: number // 主軸の開始
-  s: number // 主軸の長さ
-  b: number // 交差軸の開始
-  t: number // 交差軸の長さ
+  a: number
+  s: number
+  b: number
+  t: number
 }
 
 const EPS = 0.5
 
-/** スライドの主軸の長さと交差軸の長さ */
 const frameOf = (axis: Axis) => (axis === 'x' ? { size: SLIDE_W, cross: SLIDE_H } : { size: SLIDE_H, cross: SLIDE_W })
 
-/** しきい値以内でいちばん近いずれ。同じ近さなら先に見つけたもの */
 const closest = (offsets: number[], th: number): number | null => {
   let best: number | null = null
   for (const off of offsets) if (Math.abs(off) <= th && (best === null || Math.abs(off) < Math.abs(best))) best = off
@@ -55,7 +46,6 @@ const mid = (p: Span) => p.a + p.s / 2
 const points = (p: Span) => [p.a, mid(p), end(p)]
 const crossOverlap = (p: Span, q: Span) => p.b < q.b + q.t && p.b + p.t > q.b
 
-/** 主軸方向で、m の手前と奥にあるいちばん近いオブジェクト */
 const neighbors = (m: Span, row: Span[], tol: number) => {
   let L: Span | undefined
   let R: Span | undefined
@@ -66,7 +56,6 @@ const neighbors = (m: Span, row: Span[], tol: number) => {
   return { L, R }
 }
 
-/** 既存のオブジェクト同士の間隔（隣り合う組だけ） */
 const pairGaps = (row: Span[]) => {
   const sorted = [...row].sort((p, q) => p.a - q.a)
   const gaps: { p: Span; q: Span; size: number }[] = []
@@ -79,11 +68,9 @@ const pairGaps = (row: Span[]) => {
 
 const bestOffset = (m: Span, others: Span[], axis: Axis, th: number): number | null => {
   const { size } = frameOf(axis)
-  // 端・中央
   const targets = [0, size / 2, size, ...others.flatMap(points)]
   const offsets = targets.flatMap((t) => points(m).map((p) => t - p))
 
-  // 等間隔
   const row = others.filter((o) => crossOverlap(o, m))
   const { L, R } = neighbors(m, row, th)
   if (L && R) {
@@ -105,7 +92,6 @@ const gapBetween = (p: Span, q: Span, axis: Axis): GapGuide => ({
   at: (Math.max(p.b, q.b) + Math.min(p.b + p.t, q.b + q.t)) / 2,
 })
 
-/** 確定した位置で、実際に揃っている線と間隔を拾う */
 const guidesAt = (m: Span, others: Span[], axis: Axis, withGaps: boolean): Guide[] => {
   const frame = frameOf(axis)
   const lines = new Map<number, LineGuide>()
@@ -171,7 +157,6 @@ export interface Edges {
   bottom?: boolean
 }
 
-/** リサイズ中は、動かしている辺だけを吸い付ける */
 export const snapResize = (rect: Rect, edges: Edges, others: Rect[], threshold: number) => {
   const snapValue = (v: number, targets: number[]) => v + (closest(targets.map((t) => t - v), threshold) ?? 0)
   const tx = [0, SLIDE_W / 2, SLIDE_W, ...others.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w])]
@@ -203,7 +188,6 @@ export const snapResize = (rect: Rect, edges: Edges, others: Rect[], threshold: 
   return { rect: final, guides }
 }
 
-/** 1点（線の端など）を、ほかのオブジェクトやスライドの端・中央に吸い付ける */
 export const snapPoint = (p: { x: number; y: number }, others: Rect[], threshold: number) => {
   const { rect, guides } = snapResize({ x: p.x, y: p.y, w: 0, h: 0 }, { right: true, bottom: true }, others, threshold)
   return { x: rect.x + rect.w, y: rect.y + rect.h, guides }
