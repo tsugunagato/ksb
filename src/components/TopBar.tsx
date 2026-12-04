@@ -5,7 +5,6 @@ import { exportJson, newDocument, openWithPicker, save, saveAs } from '../store/
 import { exportPdf, startPresentation } from '../store/presentation'
 import { currentTheme, toggleTheme } from '../lib/theme'
 import { Icon, type IconName } from './Icon'
-import { PillButton } from './PillButton'
 import { focusOnMount } from '../lib/focus'
 
 const MOD = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl+'
@@ -90,6 +89,16 @@ export function TopBar() {
   const canUndo = useEditor((s) => s.past.length > 0)
   const canRedo = useEditor((s) => s.future.length > 0)
   const [menu, setMenu] = useState(false)
+  const closeTimer = useRef(0)
+  const openMenu = () => {
+    clearTimeout(closeTimer.current)
+    setMenu(true)
+  }
+  const closeSoon = () => {
+    clearTimeout(closeTimer.current)
+    closeTimer.current = window.setTimeout(() => setMenu(false), 200)
+  }
+  useEffect(() => () => clearTimeout(closeTimer.current), [])
 
   return (
     <>
@@ -103,10 +112,18 @@ export function TopBar() {
             <Icon name="redo" />
           </button>
           <span className="sep" />
-          <PillButton dir="left" label="ファイル" on={menu} quiet={menu} aria-expanded={menu} onClick={() => setMenu(!menu)}>
-            <Icon name="menu" />
-          </PillButton>
-          {menu && <FileMenu onClose={() => setMenu(false)} />}
+          <div className="file-menu" onPointerEnter={openMenu} onPointerLeave={closeSoon}>
+            <button
+              className={menu ? 'ibtn is-open' : 'ibtn'}
+              aria-label="ファイル"
+              aria-haspopup="menu"
+              aria-expanded={menu}
+              onClick={openMenu}
+            >
+              <Icon name="menu" />
+            </button>
+            {menu && <FileMenu onClose={() => setMenu(false)} />}
+          </div>
         </div>
         <div className="float present">
           <button className="play" onClick={() => startPresentation('fullscreen')} title={`発表（${MOD}Enter）`}>
