@@ -33,12 +33,7 @@ button:disabled { cursor: default; opacity: .35; }
 .sep { width: 1px; height: 18px; background: var(--line-strong); margin: 0 4px; }
 
 /* 左上：ファイル */
-.file-pill { top: 16px; left: 16px; display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; max-width: 360px; }
-.logo {
-  width: 32px; height: 32px; flex: none; border-radius: 10px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 78%, #fff), var(--accent)); color: var(--accent-ink);
-  display: grid; place-items: center; font: 700 12px/1 var(--font-num);
-}
+.file-pill { top: 16px; left: 16px; display: flex; align-items: center; padding: 6px 14px; max-width: 360px; }
 .file-meta { min-width: 0; display: flex; flex-direction: column; }
 .title, .title-input {
   font: 700 14px/1.3 "Zen Kaku Gothic New", var(--font-ui);
