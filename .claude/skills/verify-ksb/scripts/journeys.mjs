@@ -1172,6 +1172,21 @@ export const JOURNEYS = {
       await page.keyboard.press('Enter')
       expect((await size()) === 48, `typing still works (${await size()})`)
       await shot('typed')
+
+      // Esc mid-drag clears the selection, so the field goes away before the button is released
+      const b2 = await field.boundingBox()
+      await page.mouse.move(b2.x + 12, b2.y + b2.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(b2.x + 40, b2.y + b2.height / 2, { steps: 5 })
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      const dragged = await size()
+      await clickAt(page, sub.x + 40, sub.y + 30)
+      const pastAfterDrag = (await state(page)).pastLength
+      await field.getByRole('button', { name: 'ptを上げる' }).click()
+      expect((await state(page)).pastLength === pastAfterDrag + 1, 'after a drag cut short, the next change is its own undo step')
+      await page.keyboard.press(`${MOD}+z`)
+      expect((await size()) === dragged, `⌘Z undoes only that change (${await size()}, expected ${dragged})`)
     },
   },
 

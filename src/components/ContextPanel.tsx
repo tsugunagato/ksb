@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Draft } from 'immer'
 import type {
   ChartKind, ChartObject, CodeObject, ImageObject, LineEnd, LineObject, SlideObject, TableObject, TextAlign, TextStyle, VAlign,
@@ -9,7 +9,7 @@ import { FONT_KINDS, FONTS, fontCss, type FontFamily, type FontKind } from '../m
 import { loadFontPreviews } from '../lib/webFonts'
 import { LANGUAGES } from '../lib/highlight'
 import { boundsOf } from '../lib/geometry'
-import { beginTx, currentSlide, endTx, useEditor } from '../store/store'
+import { beginTx, currentSlide, endTx, joinTx, useEditor } from '../store/store'
 import {
   addTableCol, addTableRow, align, deleteSelection, deleteSlide, distribute, duplicateSelection, duplicateSlide,
   groupSelection, moveLayer, removeTableCol, removeTableRow, setSlideNumbers, ungroupSelection, updateOne, updateSelected,
@@ -65,37 +65,57 @@ function NumberField({ label, value, onCommit, disabled, step = 1, stepper = fal
   }
 
   // 欄を押したまま横に動かすと値を変える。動かさずに離したら、ふつうに入力する
+  const stopScrub = useRef<(() => void) | null>(null)
+  // 動かしている途中で欄が消えても（選択が変わったなど）、ドラッグを閉じる
+  useEffect(() => () => stopScrub.current?.(), [])
   const onPointerDown = (e: React.PointerEvent<HTMLLabelElement>) => {
     const input = e.currentTarget.querySelector('input')!
-    if (disabled || e.button !== 0 || document.activeElement === input || (e.target as Element).closest('button')) return
+    if (disabled || e.button !== 0 || (e.target as Element).closest('button')) return
+    if (document.activeElement === input) {
+      // 入力中にラベルを押してもフォーカスを外さない（入力欄の中はふつうに選択できる）
+      if (e.target !== input) e.preventDefault()
+      return
+    }
     e.preventDefault()
     const area = e.currentTarget
     area.setPointerCapture(e.pointerId)
-    const startX = e.clientX
-    const start = value
+    let originX = e.clientX
+    let origin = value
+    let shift = e.shiftKey
     let scrubbing = false
-    let last = start
+    let last = origin
     const move = (ev: PointerEvent) => {
-      const dx = ev.clientX - startX
+      // Shift を押した・離したときは、そこを起点に測り直す（それまでの距離が10倍されて跳ばないように）
+      if (ev.shiftKey !== shift) {
+        shift = ev.shiftKey
+        originX = ev.clientX
+        origin = last
+      }
+      const dx = ev.clientX - originX
       if (!scrubbing && Math.abs(dx) < 3) return
       if (!scrubbing) beginTx()
       scrubbing = true
-      const v = snap(start + Math.round(dx / SCRUB_PX) * step * (ev.shiftKey ? 10 : 1))
-      if (v !== last) onCommit((last = v))
+      const v = snap(origin + Math.round(dx / SCRUB_PX) * step * (shift ? 10 : 1))
+      if (v !== last) joinTx(() => onCommit((last = v)))
+    }
+    const stop = () => {
+      stopScrub.current = null
+      area.removeEventListener('pointermove', move)
+      area.removeEventListener('lostpointercapture', up)
+      if (scrubbing) endTx()
     }
     const up = () => {
-      area.removeEventListener('pointermove', move)
-      area.removeEventListener('pointerup', up)
-      area.removeEventListener('pointercancel', up)
-      if (scrubbing) endTx()
-      else {
+      const scrubbed = scrubbing
+      stop()
+      if (!scrubbed) {
         input.focus()
         input.select()
       }
     }
+    stopScrub.current = stop
     area.addEventListener('pointermove', move)
-    area.addEventListener('pointerup', up)
-    area.addEventListener('pointercancel', up)
+    // 離したとき・取り消されたとき・捕まえが外れたときのどれでも1回だけ来る
+    area.addEventListener('lostpointercapture', up)
   }
 
   return (
@@ -106,6 +126,7 @@ function NumberField({ label, value, onCommit, disabled, step = 1, stepper = fal
       <span>{label}</span>
       {stepper && <button type="button" className="step" aria-label={`${label}を下げる`} disabled={disabled} onClick={() => nudge(-1)}><Icon name="minus" size={12} /></button>}
       <input
+        aria-label={label}
         value={draft ?? String(snap(value))}
         inputMode={step < 1 ? 'decimal' : 'numeric'}
         disabled={disabled}

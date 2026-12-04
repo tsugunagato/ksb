@@ -151,6 +151,8 @@ button:disabled { cursor: default; opacity: .35; }
 .num:focus-within { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px var(--accent-soft); }
 .num.is-disabled { opacity: .45; }
 .num:not(:focus-within):not(.is-disabled), .num:not(:focus-within):not(.is-disabled) input { cursor: ew-resize; }
+/* 横のドラッグは値の変更に使い、縦はパネルのスクロールに残す */
+.num { touch-action: pan-y; }
 .num.has-stepper { gap: 2px; padding-right: 4px; }
 .num.has-stepper span { min-width: 0; margin-right: 4px; }
 .num.has-stepper input { text-align: center; }
