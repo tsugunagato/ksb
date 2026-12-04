@@ -1,6 +1,6 @@
 import { useEditor } from './store/store'
 import { Stage } from './components/Stage'
-import { TopBar } from './components/TopBar'
+import { ThemeToggle, TopBar } from './components/TopBar'
 import { Toolbar } from './components/Toolbar'
 import { ContextPanel } from './components/ContextPanel'
 import { Filmstrip, Toast, ZoomControl } from './components/Filmstrip'
@@ -22,6 +22,7 @@ export function App() {
         <ContextPanel />
         <Filmstrip />
         <ZoomControl />
+        <ThemeToggle />
         <ChartDataEditor />
         <LayoutPicker />
         <PptxExportDialog />
