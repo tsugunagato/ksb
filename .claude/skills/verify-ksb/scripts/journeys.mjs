@@ -13,7 +13,7 @@ export const state = (page) =>
   page.evaluate(async () => {
     const url = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/src/store/store.ts'))
     const s = (await import(url)).useEditor.getState()
-    return { doc: s.doc, slideId: s.slideId, selection: s.selection, editingId: s.editing?.id ?? null, tool: s.tool, presenting: s.presenting }
+    return { doc: s.doc, slideId: s.slideId, selection: s.selection, editingId: s.editing?.id ?? null, tool: s.tool, presenting: s.presenting, pastLength: s.past.length }
   })
 
 const objectsOf = (st) => st.doc.slides.find((s) => s.id === st.slideId).objects
@@ -1133,6 +1133,45 @@ export const JOURNEYS = {
       expect((await size()) === 8, `3 is clamped to the minimum (stored ${await size()})`)
       expect((await pt.inputValue()) === '8', `the field shows the stored 8, not the rejected text (field ${await pt.inputValue()})`)
       await shot('clamped')
+    },
+  },
+
+  'font-size-scrub': {
+    about: 'drag across the pt field to change the font size (one undo step), use its − / ＋ buttons, and a click without dragging still lets you type',
+    async run({ page, expect, shot }) {
+      const sub = objectsOf(await state(page)).find((o) => o.text === 'ダブルクリックで文字を編集できます')
+      await clickAt(page, sub.x + 40, sub.y + 30)
+      const field = page.locator('.ctx label.num').filter({ has: page.locator('span', { hasText: /^pt$/ }) }).first()
+      const input = field.locator('input')
+      const size = async () => objectsOf(await state(page)).find((o) => o.id === sub.id).style.fontSize
+      const start = await size()
+      const pastBefore = (await state(page)).pastLength
+      const b = await field.boundingBox()
+      await page.mouse.move(b.x + 12, b.y + b.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(b.x + 52, b.y + b.height / 2, { steps: 10 })
+      expect((await size()) === start + 20 && (await input.inputValue()) === String(start + 20), `dragging 40px right raises the size by 20 while dragging (${start} → ${await size()})`)
+      await page.mouse.move(b.x + 32, b.y + b.height / 2, { steps: 5 })
+      await page.mouse.up()
+      expect((await size()) === start + 10, `moving back 20px lowers it to ${start + 10} (${await size()})`)
+      expect((await state(page)).pastLength === pastBefore + 1, 'the whole drag is one undo step')
+      expect(await page.evaluate(() => !document.activeElement?.closest('.ctx')), 'a drag does not leave the field in typing mode')
+      await shot('dragged')
+      await page.keyboard.press(`${MOD}+z`)
+      expect((await size()) === start, `one ⌘Z restores ${start} (${await size()})`)
+
+      await field.getByRole('button', { name: 'ptを上げる' }).click()
+      await field.getByRole('button', { name: 'ptを上げる' }).click()
+      expect((await size()) === start + 2, `＋ twice raises it by 2 (${await size()})`)
+      await field.getByRole('button', { name: 'ptを下げる' }).click()
+      expect((await size()) === start + 1, `− lowers it by 1 (${await size()})`)
+
+      await input.click()
+      expect(await input.evaluate((el) => document.activeElement === el && el.selectionStart === 0 && el.selectionEnd === el.value.length), 'a click without dragging focuses the field with its value selected')
+      await page.keyboard.type('48')
+      await page.keyboard.press('Enter')
+      expect((await size()) === 48, `typing still works (${await size()})`)
+      await shot('typed')
     },
   },
 

@@ -4,7 +4,7 @@ One file per user-facing feature. Each says how a user reaches it, which journey
 
 | Feature | File | Journeys |
 | --- | --- | --- |
-| Moving, snapping, editing text, undo, align, keys, zoom, dialogs, the context panel's number fields, reordering slides | [canvas-editing.md](canvas-editing.md) | `snapping`, `text-undo`, `text-empty-esc`, `text-empty-style`, `align`, `text-align`, `editor-keys`, `dialogs`, `dialog-ime-esc`, `paste-under-dialog`, `number-field-clamp`, `insert-then-place`, `filmstrip-reorder`, `zoom` |
+| Moving, snapping, editing text, undo, align, keys, zoom, dialogs, the context panel's number fields, reordering slides | [canvas-editing.md](canvas-editing.md) | `snapping`, `text-undo`, `text-empty-esc`, `text-empty-style`, `align`, `text-align`, `editor-keys`, `dialogs`, `dialog-ime-esc`, `paste-under-dialog`, `number-field-clamp`, `font-size-scrub`, `insert-then-place`, `filmstrip-reorder`, `zoom` |
 | Tables | [tables.md](tables.md) | `table` |
 | Charts | [charts.md](charts.md) | `chart` |
 | Lines and arrows attached to shapes | [connectors.md](connectors.md) | `connectors` |
