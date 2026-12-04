@@ -20,7 +20,6 @@ function FilePill() {
 
   return (
     <div className="float file-pill">
-      <div className="logo" aria-hidden="true">ksb</div>
       <div className="file-meta">
         {editing ? (
           <input
