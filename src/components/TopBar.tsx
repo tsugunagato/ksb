@@ -95,28 +95,32 @@ export function TopBar() {
   return (
     <>
       <FilePill />
-      <div className="float actions">
-        <button className="ibtn" onClick={undo} disabled={!canUndo} title={`元に戻す（${MOD}Z）`}>
-          <Icon name="undo" />
-        </button>
-        <button className="ibtn" onClick={redo} disabled={!canRedo} title={`やり直し（⇧${MOD}Z）`}>
-          <Icon name="redo" />
-        </button>
-        <button className="ibtn" onClick={() => setTheme(toggleTheme())} title="ライト／ダーク切替">
-          <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-        </button>
-        <span className="sep" />
-        <PillButton dir="left" label="ファイル" on={menu} quiet={menu} aria-expanded={menu} onClick={() => setMenu(!menu)}>
-          <Icon name="menu" />
-        </PillButton>
-        <PillButton dir="left" label="発表者ビューで発表" onClick={() => startPresentation('presenter')}>
-          <Icon name="presenter" />
-        </PillButton>
-        <button className="play" onClick={() => startPresentation('fullscreen')} title={`発表（${MOD}Enter）`}>
-          <Icon name="play" size={12} />
-          発表
-        </button>
-        {menu && <FileMenu onClose={() => setMenu(false)} />}
+      <div className="top-right">
+        <div className="float actions">
+          <button className="ibtn" onClick={undo} disabled={!canUndo} title={`元に戻す（${MOD}Z）`}>
+            <Icon name="undo" />
+          </button>
+          <button className="ibtn" onClick={redo} disabled={!canRedo} title={`やり直し（⇧${MOD}Z）`}>
+            <Icon name="redo" />
+          </button>
+          <button className="ibtn" onClick={() => setTheme(toggleTheme())} title="ライト／ダーク切替">
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+          </button>
+          <span className="sep" />
+          <PillButton dir="left" label="ファイル" on={menu} quiet={menu} aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            <Icon name="menu" />
+          </PillButton>
+          {menu && <FileMenu onClose={() => setMenu(false)} />}
+        </div>
+        <div className="float present">
+          <button className="play" onClick={() => startPresentation('fullscreen')} title={`発表（${MOD}Enter）`}>
+            <Icon name="play" size={12} />
+            発表
+          </button>
+          <button className="play-sub" onClick={() => startPresentation('presenter')} title="発表者ビューで発表">
+            <Icon name="presenter" />
+          </button>
+        </div>
       </div>
     </>
   )

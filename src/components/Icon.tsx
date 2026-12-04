@@ -10,7 +10,7 @@ const PATHS = {
   code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
   template: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/>',
   play: '<path d="M7 5l12 7-12 7z" fill="currentColor"/>',
-  presenter: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  presenter: '<rect x="11" y="3" width="11" height="8" rx="1.5"/><rect x="2" y="14" width="7" height="6" rx="1.2"/><path d="M2.5 14 11.5 3.5M8.5 19.5 21.5 10.5" stroke-width="1.4" stroke-dasharray="1.6 2.2"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',
   redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
