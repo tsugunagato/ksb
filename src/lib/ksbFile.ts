@@ -2,13 +2,6 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import type { KsbDocument, RawAsset } from '../model/types'
 import { KsbFormatError, parseDocument, usedAssetIds } from './docJson'
 
-/**
- * .ksb の中身は ZIP。
- *   manifest.json  … 形式とバージョン、画像の一覧
- *   document.json  … スライドとオブジェクト
- *   assets/<id>.<拡張子> … 画像
- */
-
 const KSB_FORMAT = 'ksb'
 const KSB_VERSION = 1
 
@@ -45,7 +38,6 @@ export const encodeKsb = async (doc: KsbDocument, assets: RawAsset[]): Promise<U
     'manifest.json': strToU8(JSON.stringify(manifest, null, 2)),
     'document.json': strToU8(JSON.stringify(doc)),
   }
-  // 画像はすでに圧縮済みなので、そのまま格納する
   for (const [i, a] of list.entries()) files[manifest.assets[i].path] = [new Uint8Array(await a.blob.arrayBuffer()), { level: 0 }]
   return zipSync(files, { level: 6 })
 }

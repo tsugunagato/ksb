@@ -5,10 +5,6 @@ import { finishCode } from '../../store/editing'
 
 const OPEN_TAG = /<span[^>]*>/g
 
-/**
- * 色分け済みの HTML を行ごとに分ける。
- * 複数行にまたがる span（コメントなど）は、行末で閉じて次の行で開き直す。
- */
 const splitLines = (html: string): string[] => {
   const lines: string[] = []
   const open: string[] = []
@@ -40,7 +36,6 @@ interface Props {
   onResize: () => void
 }
 
-/** コードブロック。編集中は、色分けした行の上に透明な textarea を重ねる */
 export function CodeView({ obj, editing, onResize }: Props) {
   const [draft, setDraft] = useState(obj.code)
   const latest = useRef(obj.code)
@@ -53,15 +48,11 @@ export function CodeView({ obj, editing, onResize }: Props) {
     const el = areaRef.current!
     el.value = obj.code
     el.focus()
-    // 全選択だと、うっかり打った文字でコード全体が消えるので、末尾にカーソルを置く
     el.setSelectionRange(el.value.length, el.value.length)
-    // 編集をやめた（ほかをクリックした等）ときに確定する
     return () => finishCode(obj.id, latest.current)
-    // 編集開始時の内容だけを使う
   }, [editing])
 
   const code = editing ? draft : obj.code
-  // 言語が読み込まれたら色分けし直す。読み込めなければ色なしのまま
   const [loaded, setLoaded] = useState<string | null>(null)
   useEffect(() => void loadLanguage(obj.language).then(() => setLoaded(obj.language), () => {}), [obj.language])
   const lines = useMemo(() => splitLines(highlight(code, obj.language)), [code, obj.language, loaded])
@@ -102,7 +93,6 @@ export function CodeView({ obj, editing, onResize }: Props) {
               e.preventDefault()
               const { selectionStart: a, selectionEnd: b, value } = el
               if (e.shiftKey) {
-                // 行頭の字下げを1段戻す
                 const lineStart = value.lastIndexOf('\n', a - 1) + 1
                 if (value.startsWith(TAB, lineStart)) {
                   el.setRangeText('', lineStart, lineStart + TAB.length, 'preserve')

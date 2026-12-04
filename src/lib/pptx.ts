@@ -9,9 +9,7 @@ import { CODE_PALETTES, SLIDE_NUMBER, chartColor, type CodePalette } from '../mo
 import { CODE_FONT, FONT_KINDS, fontOf, type FontFamily } from '../model/fonts'
 import { highlight } from './highlight'
 
-/** 画像の中身と元の大きさ（px）。ブラウザ側で用意して渡す */
 export interface ImageInfo {
-  /** "data:<mime>;base64,..." */
   data: string
   w: number
   h: number
@@ -19,17 +17,12 @@ export interface ImageInfo {
 
 type Slide = PptxGenJS.Slide
 
-// ── 単位 ──
-// スライドの幅 1920px（SLIDE_W）を LAYOUT_WIDE の 13.333in に合わせる。1px = 1/144in = 0.5pt
 const PX_PER_INCH = 144
-/** 位置と大きさ（pptxgenjs はインチで受け取る） */
 const inch = (px: number) => px / PX_PER_INCH
-/** 文字の大きさ・線の太さ・余白（pptxgenjs はポイントで受け取る） */
 const pt = (px: number) => (px * 72) / PX_PER_INCH
 
 const box = (r: Rect) => ({ x: inch(r.x), y: inch(r.y), w: inch(r.w), h: inch(r.h) })
 
-/** '#RRGGBB' / '#RGB' → 'RRGGBB'。透明（や読めない色）は undefined */
 const hex = (c: string | null | undefined): string | undefined => {
   const m = /^#([0-9a-f]{6}|[0-9a-f]{3})/i.exec(c ?? '')
   if (!m) return undefined
@@ -37,20 +30,13 @@ const hex = (c: string | null | undefined): string | undefined => {
   return h.toUpperCase()
 }
 
-/**
- * 書き出すフォント。
- * - 'system': ksb の Web フォントを、Windows と Office にはじめから入っている書体に置き換える。渡した相手の PC でも崩れない
- * - 'ksb': ksb と同じ書体名のまま。相手の PC に入っていなければ PowerPoint が別の書体（日本語ではたいてい明朝体）で表示する
- */
 export type PptxFonts = 'system' | 'ksb'
 
-/** ksb の書体を PowerPoint の書体名にする。'system' では書体の種類（ゴシック・明朝・等幅など）ごとに決めた書体にする */
 type Face = (family: FontFamily) => string
 
 const faceFor = (fonts: PptxFonts): Face => (family) =>
   fonts === 'system' ? FONT_KINDS[fontOf(family).kind].system : family
 
-/** 文字の見た目。行の高さは「固定値」で指定する（CSS の line-height と同じく、行の間隔を px で決める） */
 const textProps = (s: TextStyle, face: Face) => ({
   fontFace: face(s.fontFamily),
   fontSize: pt(s.fontSize),
@@ -63,8 +49,6 @@ const textProps = (s: TextStyle, face: Face) => ({
   lineSpacing: pt(s.fontSize * s.lineHeight),
 })
 
-// ── オブジェクトごとの変換 ──
-
 const addText = (slide: Slide, o: TextObject, face: Face) => {
   if (!o.text) return
   slide.addText(o.text, { ...box(o), ...textProps(o.style, face), margin: 0, wrap: true, fit: 'none' })
@@ -76,14 +60,9 @@ interface BoxedText {
   stroke: string | undefined
   strokeWidth: number
   radius: number
-  /** 枠の内側の余白（px） */
   padding: number
 }
 
-/**
- * 塗りと枠と文字を持つ箱（図形・コードブロック）。
- * ksb は枠線を箱の内側に描くが、PowerPoint は辺の中心に描くので、線の太さの半分だけ内側に寄せる。
- */
 const addBox = (slide: Slide, r: Rect, b: BoxedText, text: string | PptxGenJS.TextProps[], props: PptxGenJS.TextPropsOptions) => {
   const sw = b.stroke ? b.strokeWidth : 0
   const inner = { x: r.x + sw / 2, y: r.y + sw / 2, w: r.w - sw, h: r.h - sw }
@@ -139,15 +118,12 @@ const addLine = (slide: Slide, o: LineObject) =>
 
 const addTable = (slide: Slide, o: TableObject, face: Face) => {
   const s = o.style
-  // TableView と同じ余白
   const padY = Math.round(s.fontSize * 0.5)
   const padX = Math.round(s.fontSize * 0.7)
   const border = 2
   const noBorder: PptxGenJS.BorderProps = { type: 'none' }
-  // 行の高さは文字の行数から見積もり、合計が表の高さになるように伸縮する（折り返しの分も配る）
   const natural = o.rows.map((row) => Math.max(...row.map((t) => t.split('\n').length)) * s.fontSize * s.lineHeight + padY * 2 + border)
   const k = o.h / natural.reduce((a, b) => a + b, 0)
-  // 透明の見出しは塗らない（スライドの背景が見える）
   const headFill = hex(o.headerFill)
   const rows: PptxGenJS.TableRow[] = o.rows.map((row, r) => {
     const head = r === 0 && o.header
@@ -164,7 +140,6 @@ const addTable = (slide: Slide, o: TableObject, face: Face) => {
     ...box(o),
     colW: o.cols.map((c) => inch(c * o.w)),
     rowH: natural.map((h) => inch(h * k)),
-    // セルの余白は上・右・下・左の順にインチで渡す（1in 以上だとポイントと見なされる）
     margin: [inch(padY), inch(padX), inch(padY), inch(padX)],
     ...textProps(s, face),
     valign: 'top',
@@ -187,7 +162,6 @@ const addChart = (slide: Slide, o: ChartObject, face: Face) => {
   const color = hex(s.color)
   const font = face(s.fontFamily)
   const size = pt(s.fontSize)
-  // ChartView: 棒は帯の 72%、線は fontSize×0.16（最低 3px）
   const lineW = Math.max(3, s.fontSize * 0.16)
   slide.addChart(type, data, {
     ...box(o),
@@ -229,9 +203,6 @@ const addChart = (slide: Slide, o: ChartObject, face: Face) => {
   })
 }
 
-// ── コードブロック ──
-
-/** 色分けの種類。app.css の .obj-code .hljs-* の組み合わせと同じ（クラスがすべてそろったら当たり） */
 const TOKEN_CLASSES: [string[], keyof CodePalette['tokens']][] = [
   [['hljs-keyword'], 'keyword'], [['hljs-selector-tag'], 'keyword'], [['hljs-literal'], 'keyword'],
   [['hljs-string'], 'string'], [['hljs-regexp'], 'string'], [['hljs-addition'], 'string'],
@@ -252,7 +223,6 @@ interface CodeRun {
 const unescapeHtml = (s: string) =>
   s.replace(/&(lt|gt|quot|#x27|#39|amp);/g, (_, e: string) => ({ lt: '<', gt: '>', quot: '"', '#x27': "'", '#39': "'", amp: '&' })[e]!)
 
-/** 色分け済みの HTML を、行ごとの文字の並び（色・斜体・太字つき）にする */
 const codeLines = (o: CodeObject, palette: CodePalette): CodeRun[][] => {
   const lines: CodeRun[][] = [[]]
   const stack: Omit<CodeRun, 'text'>[] = [{ color: palette.text, italic: false, bold: false }]
@@ -284,12 +254,10 @@ const addCode = (slide: Slide, o: CodeObject, face: Face) => {
   const lines = codeLines(o, palette)
   const digits = String(lines.length).length
   const runs: PptxGenJS.TextProps[] = lines.flatMap((line, i) => {
-    // 行番号は右寄せ。CodeView の余白 1.2em は等幅で 2 文字ぶん
     const ln: CodeRun[] = o.lineNumbers
       ? [{ text: `${String(i + 1).padStart(digits)}  `, color: palette.lineNumber, italic: false, bold: false }]
       : []
     const all = [...ln, ...line]
-    // 空の行も1行として残す
     const parts = all.length ? all : [{ text: '', color: palette.text, italic: false, bold: false }]
     return parts.map((r, j) => ({
       text: r.text,
@@ -319,9 +287,6 @@ const addCode = (slide: Slide, o: CodeObject, face: Face) => {
   )
 }
 
-// ── 画像 ──
-
-/** contain で画像が実際に描かれる範囲 */
 export const containRect = (o: Rect, img: { w: number; h: number }): Rect => {
   const s = Math.min(o.w / img.w, o.h / img.h)
   const w = img.w * s
@@ -335,8 +300,6 @@ const addImage = (slide: Slide, o: ImageObject, img: ImageInfo | undefined) => {
     slide.addImage({ data: img.data, ...box(containRect(o, img)) })
     return
   }
-  // cover: pptxgenjs は w/h の縦横比を元画像の比として、sizing の箱に合わせて切り抜く。
-  // 100 以上の数は EMU と見なされるので、比だけを保った小さなインチ値で渡す
   const k = 10 / Math.max(img.w, img.h)
   slide.addImage({
     data: img.data,
@@ -372,10 +335,6 @@ const addObject = (slide: Slide, o: SlideObject, images: Record<string, ImageInf
   }
 }
 
-/**
- * ksb の文書を PowerPoint の文書にする。グループはほどいて並べる（pptxgenjs にグループがないため）。
- * 線と図形のつながりは残らない（位置はそのまま）。
- */
 export const buildPptx = (
   Pptx: typeof PptxGenJS,
   doc: KsbDocument,
@@ -406,9 +365,6 @@ export const buildPptx = (
   return pptx
 }
 
-// ── 書き出したファイルの手直し ──
-
-/** pptxgenjs 4.0.1 は、グラフに埋め込む表計算の表の範囲を ref="A1:C5'" と書く（余計な '）。Keynote はこれを読めずにグラフを捨てる */
 const BROKEN_TABLE_REF = /ref="(A1:[A-Z]+\d+)'"/g
 
 const fixWorkbook = (xlsx: Uint8Array) => {
@@ -419,7 +375,6 @@ const fixWorkbook = (xlsx: Uint8Array) => {
   return zipSync(files)
 }
 
-/** PowerPoint のファイルにする。グラフの表計算は、Keynote でも開けるように直してから入れ直す */
 export const writePptx = async (pptx: PptxGenJS): Promise<Uint8Array> => {
   const files = unzipSync((await pptx.write({ outputType: 'uint8array' })) as Uint8Array)
   for (const name of Object.keys(files)) {

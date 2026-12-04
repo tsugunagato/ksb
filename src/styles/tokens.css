@@ -1,6 +1,5 @@
-/* トンマナ「余白」：色・形・影はすべてここで決める */
 :root {
-  --font-ui: "Inter", "Zen Kaku Gothic New", system-ui, sans-serif, "Hiragino Sans", "Yu Gothic UI"; /* 日本語は OS の書体を名指し（fonts.ts の fallback と同じ理由） */
+  --font-ui: "Inter", "Zen Kaku Gothic New", system-ui, sans-serif, "Hiragino Sans", "Yu Gothic UI";
   --font-num: "Inter", system-ui, sans-serif;
 
   --bg: #F6F6F4;
@@ -15,7 +14,6 @@
   --accent: #3B3F4C;
   --accent-ink: #FFFFFF;
   --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
-  /* スライドの上に出す選択枠・ガイド類。スライドの背景は白にも黒にもなるので、テーマによらずはっきりした色にする */
   --select: #2F7CF6;
   --select-ink: #FFFFFF;
   --select-soft: color-mix(in srgb, var(--select) 12%, transparent);

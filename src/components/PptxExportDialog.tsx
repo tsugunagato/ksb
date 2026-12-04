@@ -21,7 +21,6 @@ const OPTIONS: { value: PptxFonts; title: string; about: string }[] = [
   },
 ]
 
-/** 前回選んだもの。はじめては 'system' */
 const remembered = (): PptxFonts => {
   try {
     return localStorage.getItem(KEY) === 'ksb' ? 'ksb' : 'system'
@@ -37,7 +36,6 @@ function Dialog() {
     try {
       localStorage.setItem(KEY, fonts)
     } catch {
-      // 覚えられなくても書き出しはできる
     }
     closeModal()
     exportPptx(fonts)
@@ -83,7 +81,6 @@ function Dialog() {
   )
 }
 
-/** PowerPoint に書き出す前に、フォントの扱いを選ぶ */
 export function PptxExportDialog() {
   const open = useEditor((s) => s.modal?.kind === 'pptx')
   return open ? <Dialog /> : null

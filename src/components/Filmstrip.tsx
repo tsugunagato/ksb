@@ -15,7 +15,6 @@ export function Filmstrip() {
   const [dropAt, setDropAt] = useState<number | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
-  // 選択中のスライドが見えるようにスクロール
   useEffect(() => {
     listRef.current?.querySelector('.thumb.is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [currentId])
@@ -24,7 +23,6 @@ export function Filmstrip() {
     setDragFrom(null)
     setDropAt(null)
   }
-  // 並べ替えるのは一覧の上で離したときだけ。外で離すか Esc で取り消すと dragend だけが来る
   const drop = () => {
     if (dragFrom !== null && dropAt !== null) moveSlide(dragFrom, dropAt > dragFrom ? dropAt - 1 : dropAt)
     endDrag()
@@ -80,7 +78,6 @@ export function Filmstrip() {
   )
 }
 
-/** 「120」「120%」「１２０％」などを倍率に。読めなければ null */
 const parsePercent = (text: string) => {
   const n = Number.parseFloat(text.normalize('NFKC').replace(/[%\s]/g, ''))
   return Number.isFinite(n) ? clampZoom(n / 100) : null

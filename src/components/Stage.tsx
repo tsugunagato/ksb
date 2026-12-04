@@ -14,7 +14,6 @@ import { moveCell } from '../store/editing'
 import { SlideView } from './SlideView'
 import { Overlay, type Draft } from './Overlay'
 
-/** スライドの周りに空けておく余白（浮かぶUIと重ならないように） */
 const PAD = { top: 76, right: 292, bottom: 128, left: 88 }
 const DRAG_START_PX = 3
 
@@ -53,7 +52,6 @@ export function Stage() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [gesture, setGesture] = useState<'move' | 'resize' | null>(null)
-  /** 線の端をつなごうとしている相手 */
   const [connect, setConnect] = useState<BindHit | null>(null)
 
   const scaleRef = useRef(scale)
@@ -72,7 +70,6 @@ export function Stage() {
     return () => ro.disconnect()
   }, [])
 
-  // Ctrl/⌘ + ホイール（トラックパッドのピンチ）で拡大縮小
   useEffect(() => {
     const el = wrapRef.current!
     const onWheel = (e: WheelEvent) => {
@@ -89,7 +86,6 @@ export function Stage() {
     return { x: (e.clientX - r.left) / scaleRef.current, y: (e.clientY - r.top) / scaleRef.current }
   }
 
-  // ── 移動 ──
   const startMove = (e0: RPointerEvent) => {
     const p0 = toSlide(e0)
     const sel = new Set(get().selection)
@@ -133,7 +129,6 @@ export function Stage() {
     )
   }
 
-  // ── リサイズ（1つ選択時のみ） ──
   const startResize = (handle: ResizeHandle, e0: RPointerEvent) => {
     const id = get().selection[0]
     const obj = currentSlide().objects.find((o) => o.id === id)
@@ -169,7 +164,6 @@ export function Stage() {
     )
   }
 
-  // ── 線の端をつかんで動かす ──
   const startEndpoint = (which: 'p1' | 'p2') => {
     const id = get().selection[0]
     if (currentSlide().objects.find((o) => o.id === id)?.type !== 'line') return
@@ -178,7 +172,6 @@ export function Stage() {
     setGesture('resize')
     onWindowDrag(
       (e) => {
-        // もう一方の端は、相手の図形に合わせて動くことがあるので、毎回いまの位置を読む
         const line = currentSlide().objects.find((o) => o.id === id)
         if (line?.type !== 'line') return
         const { box, hit, guides } = endpointFrame(line, which, toSlide(e), currentSlide().objects, keysOf(e), scaleRef.current)
@@ -201,7 +194,6 @@ export function Stage() {
     )
   }
 
-  // ── 表の列幅 ──
   const startColResize = (i: number, e0: RPointerEvent) => {
     const id = get().selection[0]
     const t = currentSlide().objects.find((o) => o.id === id)
@@ -226,7 +218,6 @@ export function Stage() {
     )
   }
 
-  // ── 線を引く（始点・終点が図形の上なら、その図形につなぐ） ──
   const startLine = (e0: RPointerEvent) => {
     const raw0 = toSlide(e0)
     const first = placeEnd(raw0, raw0, currentSlide().objects, new Set(), keysOf(e0), scaleRef.current)
@@ -254,7 +245,6 @@ export function Stage() {
     )
   }
 
-  // ── 新規作成 ──
   const startCreate = (type: DrawTool, e0: RPointerEvent) => {
     if (type === 'line') return startLine(e0)
     const p0 = toSlide(e0)
@@ -290,7 +280,6 @@ export function Stage() {
     )
   }
 
-  // ── 範囲選択 ──
   const startMarquee = (e0: RPointerEvent) => {
     const p0 = toSlide(e0)
     const base = e0.shiftKey ? get().selection : []
@@ -324,7 +313,6 @@ export function Stage() {
       if (!e.shiftKey) clearSelection()
       return startMarquee(e)
     }
-    // 編集中の表やコードの中をクリックしたときは、編集を続ける（表なら別のセルへ）
     if (id === get().editing?.id) {
       const cell = cellOf(target)
       if (cell) moveCell(...cell)
@@ -341,7 +329,6 @@ export function Stage() {
     const obj = currentSlide().objects.find((o) => o.id === id)
     if (!obj) return
     const sel = get().selection
-    // グループ選択中なら、まず中の1つを選ぶ。もう一度で文字編集
     if (obj.groupId && sel.length > 1) return select([id])
     if (isEditable(obj)) startEditing(id, cellOf(e.target as HTMLElement))
   }
@@ -349,7 +336,6 @@ export function Stage() {
   const onPointerMove = (e: RPointerEvent) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-obj]')?.dataset.obj ?? null
     if (id !== hoverId) setHoverId(id)
-    // 線ツールで図形に乗ったら、つなげる位置を見せる
     if (get().tool === 'line' && e.buttons === 0) {
       const p = toSlide(e)
       const hit = findBind(p, currentSlide().objects, new Set(), p, scaleRef.current)

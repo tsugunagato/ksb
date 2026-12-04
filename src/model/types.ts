@@ -3,7 +3,6 @@ import type { FontFamily } from './fonts'
 export const SLIDE_W = 1920
 export const SLIDE_H = 1080
 
-// 選べる値の一覧。型はここから作り、読み込み時の確認と AI 向けの説明にも使う
 export const TEXT_ALIGNS = ['left', 'center', 'right'] as const
 export const V_ALIGNS = ['top', 'middle', 'bottom'] as const
 export const IMAGE_FITS = ['cover', 'contain'] as const
@@ -20,7 +19,6 @@ export interface TextStyle {
   fontSize: number
   fontWeight: number
   italic: boolean
-  /** 取り消し線 */
   strike: boolean
   color: string
   align: TextAlign
@@ -30,7 +28,6 @@ export interface TextStyle {
 
 interface ObjectBase extends Rect {
   id: string
-  /** 同じ値を持つオブジェクトは1つのグループとして扱う */
   groupId?: string
 }
 
@@ -62,7 +59,6 @@ export type CodeTheme = (typeof CODE_THEMES)[number]
 export interface CodeObject extends ObjectBase {
   type: 'code'
   code: string
-  /** highlight.js の言語名。'plaintext' なら色分けしない */
   language: string
   theme: CodeTheme
   fontSize: number
@@ -72,9 +68,7 @@ export interface CodeObject extends ObjectBase {
 
 export interface TableObject extends ObjectBase {
   type: 'table'
-  /** rows[行][列] */
   rows: string[][]
-  /** 列の幅の比率（合計 1） */
   cols: number[]
   header: boolean
   headerFill: string
@@ -83,7 +77,6 @@ export interface TableObject extends ObjectBase {
 }
 
 export type ChartKind = (typeof CHART_KINDS)[number]
-/** 項目ごとの割合を表すグラフ（系列ではなく項目に色を付ける） */
 export const isPieKind = (k: ChartKind) => k === 'pie' || k === 'donut'
 
 interface ChartSeries {
@@ -104,7 +97,6 @@ export interface ChartObject extends ObjectBase {
 
 export type LineEnd = (typeof LINE_ENDS)[number]
 
-/** 線の端をつなぐ位置。辺の中点か、相手の向きに合わせて自動で選ぶか */
 export type Anchor = (typeof ANCHORS)[number]
 
 export interface LineBind {
@@ -112,10 +104,6 @@ export interface LineBind {
   anchor: Anchor
 }
 
-/**
- * 線・矢印。始点と終点は外接矩形の対角。
- * flipX なら始点が右側、flipY なら始点が下側にある。
- */
 export interface LineObject extends ObjectBase {
   type: 'line'
   flipX: boolean
@@ -125,7 +113,6 @@ export interface LineObject extends ObjectBase {
   dashed: boolean
   start: LineEnd
   end: LineEnd
-  /** 端がつながっているオブジェクト。つながっている間は、相手が動くと線も追いかける */
   startBind?: LineBind
   endBind?: LineBind
 }
@@ -137,7 +124,6 @@ export interface Slide {
   background: string
   objects: SlideObject[]
   notes: string
-  /** スライド番号をこのスライドだけ出さない（表紙など）。数には入れる */
   hideNumber: boolean
 }
 
@@ -147,11 +133,9 @@ export interface KsbDocument {
   width: number
   height: number
   slides: Slide[]
-  /** すべてのスライドの右下にページ番号を出す（hideNumber のスライドを除く） */
   slideNumbers: boolean
 }
 
-/** どのスライドにあっても、IDでオブジェクトを探す（immer の下書きにもそのまま使える） */
 export const findObject = <S extends { objects: { id: string }[] }>(slides: S[], id: string): S['objects'][number] | undefined => {
   for (const s of slides) {
     const o = s.objects.find((x) => x.id === id)
@@ -159,14 +143,12 @@ export const findObject = <S extends { objects: { id: string }[] }>(slides: S[],
   }
 }
 
-/** 画像。文書本体とは別に持ち、.ksb の assets/ に入る。中身は Blob のまま持つ（JS のメモリに置かない） */
 export interface Asset {
   id: string
   blob: Blob
   url: string
 }
 
-/** 保存・読み込みで扱う画像（表示用の URL を持たない） */
 export type RawAsset = Omit<Asset, 'url'>
 
 export interface Rect {
@@ -181,18 +163,14 @@ export const hasText = (o: SlideObject): o is TextObject | ShapeObject =>
 
 export const isShape = (o: SlideObject): o is ShapeObject => o.type === 'rect' || o.type === 'ellipse'
 
-/** 文字の見た目（色・サイズ・揃え）を持つもの */
 export const hasStyle = (o: SlideObject): o is TextObject | ShapeObject | TableObject | ChartObject =>
   hasText(o) || o.type === 'table' || o.type === 'chart'
 
-/** ダブルクリックや Enter で中身を書き換えられるもの（グラフはデータの編集画面を開く） */
 export const isEditable = (o: SlideObject): o is TextObject | ShapeObject | CodeObject | TableObject | ChartObject =>
   hasText(o) || o.type === 'code' || o.type === 'table' || o.type === 'chart'
 
-/** 高さが中身で決まるもの（幅だけ変えられる） */
 export const isAutoHeight = (o: SlideObject) => o.type === 'text' || o.type === 'code' || o.type === 'table'
 
-/** 線の始点と終点 */
 export const lineEnds = (o: LineObject) => {
   const x1 = o.flipX ? o.x + o.w : o.x
   const y1 = o.flipY ? o.y + o.h : o.y
@@ -201,7 +179,6 @@ export const lineEnds = (o: LineObject) => {
   return { x1, y1, x2, y2 }
 }
 
-/** 始点と終点から、線の外接矩形と向きを求める */
 export const lineBox = (a: { x: number; y: number }, b: { x: number; y: number }) => ({
   x: Math.min(a.x, b.x),
   y: Math.min(a.y, b.y),

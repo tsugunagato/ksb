@@ -5,7 +5,6 @@ import { sampleDocument } from '../model/templates'
 import { syncConnectors } from '../lib/connectors'
 
 export type Tool = 'select' | 'text' | 'rect' | 'ellipse' | 'line'
-/** ツールを選ぶキー。ツールバーにも出す */
 export const TOOL_KEYS: Record<Tool, string> = { select: 'v', text: 't', rect: 'r', ellipse: 'o', line: 'l' }
 export type DrawTool = Exclude<Tool, 'select'>
 type Mutator = (d: Draft<KsbDocument>) => void
@@ -13,7 +12,6 @@ type Mutator = (d: Draft<KsbDocument>) => void
 interface FileInfo {
   handle: FileSystemFileHandle | null
   name: string | null
-  /** 失っても困らない時点の文書（最後に保存・読み込み・新規作成したとき）。現在の文書と違えば未保存 */
   savedDoc: KsbDocument | null
 }
 
@@ -25,22 +23,17 @@ interface EditorState {
   slideId: string
   selection: string[]
   tool: Tool
-  /** 中身を編集中のオブジェクト。表なら編集中のセル [行, 列] も持つ */
   editing: { id: string; cell: [number, number] | null } | null
-  /** 開いているダイアログ。テンプレートの一覧、PowerPoint の書き出しのフォント選び、グラフのデータの編集 */
   modal: { kind: 'layouts' } | { kind: 'pptx' } | { kind: 'chart'; id: string } | null
   file: FileInfo
   presenting: null | 'fullscreen' | 'presenter'
   presentIndex: number
   toast: { id: number; text: string } | null
-  /** null ならウィンドウに合わせる */
   zoom: number | null
-  /** ウィンドウに合わせたときの倍率。Stage が画面の大きさから決める */
   fitScale: number
   printing: boolean
 }
 
-/** 表示倍率の下限と上限 */
 export const clampZoom = (z: number) => Math.min(4, Math.max(0.1, z))
 
 const HISTORY_LIMIT = 200
@@ -71,7 +64,6 @@ const set = useEditor.setState
 export const currentSlide = (s: EditorState = get()): Slide =>
   s.doc.slides.find((sl) => sl.id === s.slideId) ?? s.doc.slides[0]
 
-/** 選択中・編集中のIDが文書から消えていたら外す */
 const reconcile = (doc: KsbDocument): Partial<EditorState> => {
   const s = get()
   const slide = doc.slides.find((sl) => sl.id === s.slideId) ?? doc.slides[0]
@@ -84,14 +76,12 @@ const reconcile = (doc: KsbDocument): Partial<EditorState> => {
   }
 }
 
-/** 変更を当てたあと、図形につながった線を追いかけさせる */
 const apply = (doc: KsbDocument, fn: Mutator, moved?: ReadonlySet<string>) =>
   produce(doc, (d) => {
     fn(d)
     syncConnectors(d, doc, moved)
   })
 
-/** joinTx の中だけ、commit を開いているドラッグ（beginTx〜endTx）に足す */
 let joining = false
 export const joinTx = (run: () => void) => {
   joining = true
@@ -102,7 +92,6 @@ export const joinTx = (run: () => void) => {
   }
 }
 
-/** 1回の操作として履歴に積む */
 export const commit = (fn: Mutator) => {
   if (joining) return liveTx(fn)
   const { doc, past } = get()
@@ -111,7 +100,6 @@ export const commit = (fn: Mutator) => {
   set({ doc: next, past: [...past, doc].slice(-HISTORY_LIMIT), future: [], ...reconcile(next) })
 }
 
-/** 履歴に積まない書き換え（文字の高さの自動計測など、操作の結果として決まる値）。保存済みの文書を「未保存」にはしない */
 export const patchSilently = (fn: Mutator) => {
   const { doc, file } = get()
   const next = apply(doc, fn)
@@ -119,9 +107,7 @@ export const patchSilently = (fn: Mutator) => {
   set(file.savedDoc === doc ? { doc: next, file: { ...file, savedDoc: next } } : { doc: next })
 }
 
-// ドラッグなど、連続した変更を1回の操作にまとめる
 let txBase: KsbDocument | null = null
-/** このドラッグで位置や大きさが変わったオブジェクト */
 let txMoved = new Set<string>()
 export const beginTx = () => {
   txBase = get().doc

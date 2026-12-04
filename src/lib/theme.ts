@@ -28,7 +28,6 @@ export const toggleTheme = () => {
   try {
     localStorage.setItem(KEY, next)
   } catch {
-    // 保存できなくても表示は切り替わる
   }
   return next
 }

@@ -66,7 +66,6 @@ function LineHandles({ line, s }: { line: LineObject; s: number }) {
   )
 }
 
-/** つなごうとしている図形：枠と、辺の中点4つ（つながる点は塗りつぶす） */
 function ConnectView({ hit, s }: { hit: BindHit; s: number }) {
   return (
     <>
@@ -87,11 +86,9 @@ export function Overlay({ slide, scale: s, selection, editingId, hoverId, guides
   const line = single?.type === 'line' ? single : null
   const table = single?.type === 'table' ? single : null
   const handles = single && !editingId && !line ? (isAutoHeight(single) ? (['e', 'w'] as const) : HANDLES) : []
-  // 1つのグループだけを選んでいるときは、1つの物として枠を出す
   const oneGroup = selected.length > 1 && selected.every((o) => o.groupId && o.groupId === selected[0].groupId)
   const multi = selected.length > 1 && !oneGroup
 
-  // 表の列の境目（左端と右端を除く）
   const colEdges = table
     ? table.cols.slice(0, -1).reduce<number[]>((acc, w) => [...acc, (acc.at(-1) ?? 0) + w * table.w], [])
     : []

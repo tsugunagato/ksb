@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// AI 向けの説明 public/llms.txt と public/ksb.schema.json を src/ の定義から作る。
-//   node scripts/gen-ai-docs.mjs          書き出す
-//   node scripts/gen-ai-docs.mjs --check  書き出したものが古ければ失敗する（npm run build で走る）
 import { readFileSync, writeFileSync } from 'node:fs'
 import { runnerImport } from 'vite'
 
@@ -16,7 +13,6 @@ const { LAYOUTS, MARGIN, TOP } = await load('/src/model/templates.ts')
 const { SLIDE_W, SLIDE_H, ANCHORS } = await load('/src/model/types.ts')
 const example = readFileSync(new URL('.claude/skills/verify-ksb/fixtures/ai-deck.json', ROOT), 'utf8').trim()
 
-// 項目の説明。src/ に項目が増えてここにないと止まる
 const DESC = {
   id: 'ほかから指す名前（線でつなぐ相手にだけ付ければよい）', groupId: '同じ値のものを1つのグループにする',
   x: '左端', y: '上端', w: '幅', h: '高さ', text: '文字（\\n で改行）', style: '文字の見た目。既定値は下の style の表と、ここに書いた違い',
@@ -48,7 +44,6 @@ const EXAMPLES = {
   line: { type: 'line', x1: 400, y1: 600, x2: 900, y2: 600 },
 }
 
-// 説明の例がそのまま読めることを確かめる（画像は Node では取りに行けないので除く）
 const check = async (json, what) => {
   const { warnings } = await parseDocument(json)
   if (warnings.length) throw new Error(`gen-ai-docs: ${what} に直しが入りました: ${warnings.join(' / ')}`)
@@ -152,7 +147,6 @@ ${example}
 \`\`\`
 `
 
-// JSON Schema（読み込みと同じく、ゆるい形）
 const prop = (k, d) => {
   const s = { description: describe(k) }
   if (valuesOf(k)) s.enum = valuesOf(k)

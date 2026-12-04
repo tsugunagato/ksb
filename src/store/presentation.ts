@@ -4,7 +4,6 @@ import { documentFontsReady } from '../lib/webFonts'
 const get = useEditor.getState
 const set = useEditor.setState
 
-/** 書体の読み込みを待つ上限。全画面や別ウィンドウは、クリックの直後でないと開けないため */
 const FONT_WAIT_MS = 1500
 
 export const startPresentation = async (mode: 'fullscreen' | 'presenter', fromStart = false) => {
@@ -26,7 +25,6 @@ const goTo = (index: number) => {
 export const next = () => goTo(get().presentIndex + 1)
 export const prev = () => goTo(get().presentIndex - 1)
 
-/** 発表中の共通キー操作。処理したら true */
 export const handlePresentationKey = (e: KeyboardEvent) => {
   switch (e.key) {
     case 'ArrowRight':

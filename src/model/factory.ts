@@ -22,21 +22,17 @@ export const SWATCHES = [
   '#F5B94E', '#4FC48B', '#3B82F6', 'transparent',
 ]
 
-/** グラフの系列に順番に使う色 */
 export const CHART_COLORS = ['#6E56CF', '#F0457A', '#F5B94E', '#4FC48B', '#3B82F6', '#A99BEB', '#7B7887']
-/** i 番目の系列（円グラフなら項目）の既定の色。色が足りなければ最初から繰り返す */
 export const chartColor = (i: number) => CHART_COLORS[i % CHART_COLORS.length]
 
 export interface CodePalette {
   background: string
   text: string
   lineNumber: string
-  /** 枠線（内側に 2px） */
   border: string | undefined
   tokens: Record<'keyword' | 'string' | 'number' | 'comment' | 'title' | 'builtIn' | 'type', string>
 }
 
-/** コードブロックの配色。編集画面（CSS 変数）と PowerPoint で共通。色分けのクラスとの対応は app.css と pptx.ts */
 export const CODE_PALETTES: Record<CodeTheme, CodePalette> = {
   dark: {
     background: '#1D1B26',
@@ -54,7 +50,6 @@ export const CODE_PALETTES: Record<CodeTheme, CodePalette> = {
   },
 }
 
-/** ページ番号を置く枠（右下）と文字。編集画面・発表・PDF・PowerPoint で共通 */
 export const SLIDE_NUMBER = {
   x: SLIDE_W - 64 - 240,
   y: SLIDE_H - 40 - 36,
@@ -206,7 +201,6 @@ export const cloneObject = (o: SlideObject, dx: number, dy: number): SlideObject
   y: o.y + dy,
 })
 
-/** 題名のない文書の題名 */
 export const UNTITLED = '無題のスライド'
 
 export const emptyDocument = (): KsbDocument => ({
