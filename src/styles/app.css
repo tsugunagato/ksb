@@ -58,6 +58,7 @@ button:disabled { cursor: default; opacity: .35; }
 .menu {
   position: absolute; top: calc(100% + 8px); right: 0; width: 240px; padding: 6px;
   background: var(--float-solid);
+  animation: fade-in .16s ease-out;
 }
 .menu::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 12px; }
 .ibtn.is-open { background: var(--hover); color: var(--text); }
@@ -104,6 +105,7 @@ button:disabled { cursor: default; opacity: .35; }
 .pill-btn:not(.is-quiet):is(:hover, :focus-visible) .pill-label { opacity: 1; max-width: 14em; padding-right: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .pill, .pill-label { transition: none; }
+  .menu { animation: none; }
 }
 .ctx {
   right: 16px; top: 50%; transform: translateY(-50%);
