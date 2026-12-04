@@ -10,3 +10,11 @@ export const focusAll = (el: HTMLElement) => {
   sel?.removeAllRanges()
   sel?.addRange(range)
 }
+
+/** フォーカスを戻し、カーソルを末尾に置く */
+export const focusEnd = (el: HTMLElement) => {
+  el.focus()
+  const sel = window.getSelection()
+  sel?.selectAllChildren(el)
+  sel?.collapseToEnd()
+}

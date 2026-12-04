@@ -901,6 +901,53 @@ export const JOURNEYS = {
     },
   },
 
+  'text-empty-style': {
+    about: 'insert a text box, change its size, font and color before typing: the box stays in edit mode, then typing goes straight into it; an empty box still goes when you click away',
+    async run({ page, expect, shot }) {
+      const before = objectsOf(await state(page)).length
+      await page.keyboard.press('t')
+      await clickAt(page, 1700, 950)
+      let st = await state(page)
+      const id = st.editingId
+      const box = () => state(page).then((s) => ({ s, o: objectsOf(s).find((o) => o.id === id) }))
+      const ctx = page.locator('.ctx')
+      const size = ctx.locator('label.num', { hasText: 'pt' }).locator('input')
+      await size.fill('72')
+      await size.press('Enter')
+      let { s, o } = await box()
+      expect(o?.style.fontSize === 72 && s.editingId === id, `size change keeps the empty box in edit mode (${o ? o.style.fontSize : 'removed'}, editing ${s.editingId})`)
+      const font = ctx.locator('.font-select select')
+      const picked = await font.evaluate((el) => el.options[el.options.length - 1].value)
+      await font.selectOption(picked)
+      ;({ s, o } = await box())
+      expect(o?.style.fontFamily === picked && s.editingId === id, `font change keeps it (${o?.style.fontFamily})`)
+      await ctx.locator('.swatch').nth(2).click()
+      ;({ s, o } = await box())
+      expect(!!o && s.editingId === id, 'a color swatch keeps it too')
+      // already on, so nothing in the document changes
+      await ctx.getByRole('button', { name: '左寄せ', exact: true }).click()
+      await page.waitForFunction(() => document.activeElement?.classList.contains('editable'))
+      expect((await state(page)).editingId === id, 'focus is back in the text box after the panel clicks, even one that changed nothing')
+      await page.keyboard.type('Hello')
+      await page.keyboard.press('Escape')
+      ;({ s, o } = await box())
+      expect(o?.text === 'Hello' && o.style.fontSize === 72 && o.style.fontFamily === picked && s.editingId === null, `typing after the changes fills the styled box (${o?.text})`)
+      await shot('styled-text')
+
+      await page.keyboard.press('t')
+      await clickAt(page, 300, 950)
+      const empty = (await state(page)).editingId
+      await size.fill('60')
+      await size.press('Enter')
+      await ctx.getByText('文字', { exact: true }).click()
+      await page.waitForFunction(() => document.activeElement?.classList.contains('editable'))
+      expect((await state(page)).editingId === empty, 'clicking a blank part of the panel keeps editing and returns focus to the box')
+      await clickAt(page, 960, 1040)
+      st = await state(page)
+      expect(!objectsOf(st).some((x) => x.id === empty) && objectsOf(st).length === before + 1 && st.editingId === null, 'an empty box is still removed when you click away')
+    },
+  },
+
   dialogs: {
     about: 'with the chart data editor, the PowerPoint dialog or the template picker open, tool keys and Delete do nothing; Esc closes it and keeps the document and selection',
     async run({ page, expect, shot }) {
