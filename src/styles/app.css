@@ -43,19 +43,19 @@ button:disabled { cursor: default; opacity: .35; }
 .top-right { position: absolute; top: 16px; right: 16px; display: flex; align-items: flex-start; gap: 8px; z-index: 11; }
 .top-right > .float { position: relative; }
 .actions { display: flex; align-items: center; gap: 2px; padding: 4px; }
-.present { display: flex; padding: 4px; }
+.present { display: flex; overflow: hidden; background: var(--text); }
 .actions .pill-btn { --pill-size: 32px; width: 32px; height: 32px; border-radius: 9px; color: var(--muted); }
 .play {
-  height: 32px; padding: 0 14px 0 12px; border-radius: 9px 0 0 9px;
+  height: 40px; padding: 0 16px 0 15px;
   background: var(--text); color: var(--bg); display: inline-flex; align-items: center; gap: 7px; font-weight: 600;
 }
-.play:hover { opacity: .9; }
+.play:hover { background: color-mix(in srgb, var(--bg) 10%, var(--text)); }
 .play-sub {
-  width: 36px; height: 32px; display: grid; place-items: center; border-radius: 0 9px 9px 0;
+  width: 40px; height: 40px; display: grid; place-items: center;
   background: var(--text); color: color-mix(in srgb, var(--bg) 55%, var(--text));
   box-shadow: inset 1px 0 0 color-mix(in srgb, var(--bg) 22%, var(--text));
 }
-.play-sub:hover { color: var(--bg); }
+.play-sub:hover { color: var(--bg); background: color-mix(in srgb, var(--bg) 10%, var(--text)); }
 .menu {
   position: absolute; top: calc(100% + 8px); right: 0; width: 240px; padding: 6px;
   background: var(--float-solid);
