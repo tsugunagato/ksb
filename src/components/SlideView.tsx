@@ -43,20 +43,23 @@ function EditableText({ id, initial, onResize }: { id: string; initial: string; 
     const el = ref.current!
     el.textContent = initial
     focusAll(el)
-    // 設定パネルから押したかどうか。フォーカスを取らない所（Safari のボタンなど）を押すと blur の移り先が null になるので、押した場所で見る
-    const onPointerDown = (e: PointerEvent) => (fromPanel.current = e.target instanceof Element && e.target.closest('.ctx') !== null)
-    addEventListener('pointerdown', onPointerDown, true)
-    // パネルで書体や色を変えたら、続けて打てるようにフォーカスを戻す（数値欄に打っている途中は戻さない）。
-    // 数値欄の Enter で変わったときにすぐ戻すと、その Enter が改行として入るので、キー操作が終わってから戻す
-    const unsubscribe = useEditor.subscribe((s, prev) => {
-      if (s.doc !== prev.doc) setTimeout(() => {
-        const active = document.activeElement
-        if (el.isConnected && active !== el && !(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)) focusEnd(el)
-      })
-    })
+    // 設定パネルを触ったあとは、続けて打てるようにフォーカスを文字ボックスへ戻す。
+    // 戻すのは操作が終わってから（数値欄の Enter がそのまま改行として入らないように）
+    const inPanel = (t: EventTarget | null) => t instanceof Element && t.closest('.ctx') !== null
+    const isField = (t: EventTarget | null) => t instanceof Element && t.closest('input, textarea, select') !== null
+    const refocus = () => setTimeout(() => el.isConnected && document.activeElement !== el && focusEnd(el))
+    // フォーカスを取らない所（Safari のボタン、余白）を押すと blur の移り先が null になるので、押した場所で見る
+    const onPointerDown = (e: PointerEvent) => (fromPanel.current = inPanel(e.target))
+    // ボタンや余白を押し終えたとき（何も変わらなかったときも）。入力欄・一覧・色の選択は、使い終わるまで戻さない
+    const onClick = (e: MouseEvent) => inPanel(e.target) && !isField(e.target) && !isField(document.activeElement) && refocus()
+    // 一覧や色を選び終えたとき
+    const onChange = (e: Event) => inPanel(e.target) && e.target instanceof Element && e.target.matches('select, input[type=color]') && refocus()
+    // 数値欄を Enter などで抜けて、フォーカスがどこにもなくなったとき
+    const onFocusOut = (e: FocusEvent) => inPanel(e.target) && e.relatedTarget === null && refocus()
+    const listeners = [['pointerdown', onPointerDown], ['click', onClick], ['change', onChange], ['focusout', onFocusOut]] as const
+    for (const [type, fn] of listeners) addEventListener(type, fn as EventListener, true)
     return () => {
-      removeEventListener('pointerdown', onPointerDown, true)
-      unsubscribe()
+      for (const [type, fn] of listeners) removeEventListener(type, fn as EventListener, true)
       // ほかをクリックして編集が終わったとき（blur が来ない場合がある）にも確定する
       finishEditing(id, latest.current)
     }
@@ -77,6 +80,7 @@ function EditableText({ id, initial, onResize }: { id: string; initial: string; 
       }}
       onKeyDown={(e) => {
         e.stopPropagation()
+        fromPanel.current = false
         if (e.key === 'Escape') finishEditing(id, latest.current)
       }}
       onBlur={(e) => {
@@ -85,8 +89,6 @@ function EditableText({ id, initial, onResize }: { id: string; initial: string; 
         const intoPanel = (to instanceof Element && to.closest('.ctx') !== null) || fromPanel.current
         fromPanel.current = false
         if (!intoPanel || !document.hasFocus()) finishEditing(id, latest.current)
-        // パネルの余白など、フォーカスを取らない所を押したときは、すぐ文字ボックスに戻す
-        else if (to === null) setTimeout(() => ref.current && focusEnd(ref.current))
       }}
     />
   )

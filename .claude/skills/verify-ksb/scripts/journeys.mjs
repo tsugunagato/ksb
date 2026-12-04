@@ -924,7 +924,10 @@ export const JOURNEYS = {
       await ctx.locator('.swatch').nth(2).click()
       ;({ s, o } = await box())
       expect(!!o && s.editingId === id, 'a color swatch keeps it too')
-      expect(await page.evaluate(() => document.activeElement?.classList.contains('editable')), 'focus is back in the text box after the panel change')
+      // already on, so nothing in the document changes
+      await ctx.getByRole('button', { name: '左寄せ', exact: true }).click()
+      await page.waitForFunction(() => document.activeElement?.classList.contains('editable'))
+      expect((await state(page)).editingId === id, 'focus is back in the text box after the panel clicks, even one that changed nothing')
       await page.keyboard.type('Hello')
       await page.keyboard.press('Escape')
       ;({ s, o } = await box())
