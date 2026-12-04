@@ -140,6 +140,8 @@ button:disabled { cursor: default; opacity: .35; }
 .text-row .seg button { width: 30px; flex: none; }
 .nums { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .nums.one { grid-template-columns: 1fr; }
+/* 文字の大きさ（− ＋ 付き）を広く、行間を狭く */
+.nums.size-row { grid-template-columns: 3fr 2fr; }
 .num {
   height: 30px; border-radius: var(--r-sm); background: var(--field);
   display: flex; align-items: center; gap: 10px; padding: 0 10px; cursor: text;
@@ -148,6 +150,14 @@ button:disabled { cursor: default; opacity: .35; }
 .num input { width: 100%; min-width: 0; border: 0; background: none; outline: none; font: 500 12.5px/1 var(--font-num); }
 .num:focus-within { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px var(--accent-soft); }
 .num.is-disabled { opacity: .45; }
+.num:not(:focus-within):not(.is-disabled), .num:not(:focus-within):not(.is-disabled) input { cursor: ew-resize; }
+/* 横のドラッグは値の変更に使い、縦はパネルのスクロールに残す */
+.num { touch-action: pan-y; }
+.num.has-stepper { gap: 2px; padding-right: 4px; }
+.num.has-stepper span { min-width: 0; margin-right: 4px; }
+.num.has-stepper input { text-align: center; }
+.num .step { width: 20px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--muted); cursor: pointer; }
+.num .step:not(:disabled):hover { background: var(--hover); color: var(--text); }
 .colors { display: flex; flex-wrap: wrap; gap: 6px; }
 .swatch {
   width: 24px; height: 24px; border-radius: var(--r-sm);

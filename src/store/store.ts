@@ -91,8 +91,20 @@ const apply = (doc: KsbDocument, fn: Mutator, moved?: ReadonlySet<string>) =>
     syncConnectors(d, doc, moved)
   })
 
+/** joinTx の中だけ、commit を開いているドラッグ（beginTx〜endTx）に足す */
+let joining = false
+export const joinTx = (run: () => void) => {
+  joining = true
+  try {
+    run()
+  } finally {
+    joining = false
+  }
+}
+
 /** 1回の操作として履歴に積む */
 export const commit = (fn: Mutator) => {
+  if (joining) return liveTx(fn)
   const { doc, past } = get()
   const next = apply(doc, fn)
   if (next === doc) return

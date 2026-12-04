@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Draft } from 'immer'
 import type {
   ChartKind, ChartObject, CodeObject, ImageObject, LineEnd, LineObject, SlideObject, TableObject, TextAlign, TextStyle, VAlign,
@@ -9,7 +9,7 @@ import { FONT_KINDS, FONTS, fontCss, type FontFamily, type FontKind } from '../m
 import { loadFontPreviews } from '../lib/webFonts'
 import { LANGUAGES } from '../lib/highlight'
 import { boundsOf } from '../lib/geometry'
-import { currentSlide, useEditor } from '../store/store'
+import { beginTx, currentSlide, endTx, joinTx, useEditor } from '../store/store'
 import {
   addTableCol, addTableRow, align, deleteSelection, deleteSlide, distribute, duplicateSelection, duplicateSlide,
   groupSelection, moveLayer, removeTableCol, removeTableRow, setSlideNumbers, ungroupSelection, updateOne, updateSelected,
@@ -37,7 +37,18 @@ function IconButton({ icon, title, onClick, on }: { icon: IconName; title: strin
 }
 
 /** Enter か フォーカスを外したときに確定。↑↓で step ずつ、Shift で10倍ずつ */
-function NumberField({ label, value, onCommit, disabled, step = 1 }: { label: string; value: number; onCommit: (v: number) => void; disabled?: boolean; step?: number }) {
+/** 押したまま横に動かすと値が変わる距離（px）。Shift で10倍 */
+const SCRUB_PX = 2
+
+function NumberField({ label, value, onCommit, disabled, step = 1, stepper = false }: {
+  label: string
+  value: number
+  onCommit: (v: number) => void
+  disabled?: boolean
+  step?: number
+  /** − と ＋ のボタンを付ける */
+  stepper?: boolean
+}) {
   // step の桁に丸める（0.1 なら小数1桁）
   const digits = step < 1 ? String(step).split('.')[1].length : 0
   const snap = (v: number) => Number((Math.round(v / step) * step).toFixed(digits))
@@ -48,10 +59,74 @@ function NumberField({ label, value, onCommit, disabled, step = 1 }: { label: st
     if (Number.isFinite(n) && snap(n) !== snap(value)) onCommit(snap(n))
     setDraft(null)
   }
+  const nudge = (steps: number) => {
+    setDraft(null)
+    onCommit(snap(value + steps * step))
+  }
+
+  // 欄を押したまま横に動かすと値を変える。動かさずに離したら、ふつうに入力する
+  const stopScrub = useRef<(() => void) | null>(null)
+  // 動かしている途中で欄が消えても（選択が変わったなど）、ドラッグを閉じる
+  useEffect(() => () => stopScrub.current?.(), [])
+  const onPointerDown = (e: React.PointerEvent<HTMLLabelElement>) => {
+    const input = e.currentTarget.querySelector('input')!
+    if (disabled || e.button !== 0 || (e.target as Element).closest('button')) return
+    if (document.activeElement === input) {
+      // 入力中にラベルを押してもフォーカスを外さない（入力欄の中はふつうに選択できる）
+      if (e.target !== input) e.preventDefault()
+      return
+    }
+    e.preventDefault()
+    const area = e.currentTarget
+    area.setPointerCapture(e.pointerId)
+    let originX = e.clientX
+    let origin = value
+    let shift = e.shiftKey
+    let scrubbing = false
+    let last = origin
+    const move = (ev: PointerEvent) => {
+      // Shift を押した・離したときは、そこを起点に測り直す（それまでの距離が10倍されて跳ばないように）
+      if (ev.shiftKey !== shift) {
+        shift = ev.shiftKey
+        originX = ev.clientX
+        origin = last
+      }
+      const dx = ev.clientX - originX
+      if (!scrubbing && Math.abs(dx) < 3) return
+      if (!scrubbing) beginTx()
+      scrubbing = true
+      const v = snap(origin + Math.round(dx / SCRUB_PX) * step * (shift ? 10 : 1))
+      if (v !== last) joinTx(() => onCommit((last = v)))
+    }
+    const stop = () => {
+      stopScrub.current = null
+      area.removeEventListener('pointermove', move)
+      area.removeEventListener('lostpointercapture', up)
+      if (scrubbing) endTx()
+    }
+    const up = () => {
+      const scrubbed = scrubbing
+      stop()
+      if (!scrubbed) {
+        input.focus()
+        input.select()
+      }
+    }
+    stopScrub.current = stop
+    area.addEventListener('pointermove', move)
+    // 離したとき・取り消されたとき・捕まえが外れたときのどれでも1回だけ来る
+    area.addEventListener('lostpointercapture', up)
+  }
+
   return (
-    <label className={`num${disabled ? ' is-disabled' : ''}`}>
+    <label className={`num${disabled ? ' is-disabled' : ''}${stepper ? ' has-stepper' : ''}`} onPointerDown={onPointerDown}
+      // ラベルを押すと入力欄にフォーカスが移るが、それは押したまま動かさなかったときだけ自分で行う
+      onClick={(e) => !(e.target as Element).closest('button') && e.preventDefault()}
+    >
       <span>{label}</span>
+      {stepper && <button type="button" className="step" aria-label={`${label}を下げる`} disabled={disabled} onClick={() => nudge(-1)}><Icon name="minus" size={12} /></button>}
       <input
+        aria-label={label}
         value={draft ?? String(snap(value))}
         inputMode={step < 1 ? 'decimal' : 'numeric'}
         disabled={disabled}
@@ -61,12 +136,11 @@ function NumberField({ label, value, onCommit, disabled, step = 1 }: { label: st
           if (e.key === 'Enter') e.currentTarget.blur()
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault()
-            const delta = (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1) * step
-            setDraft(null)
-            onCommit(snap(value + delta))
+            nudge((e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1))
           }
         }}
       />
+      {stepper && <button type="button" className="step" aria-label={`${label}を上げる`} disabled={disabled} onClick={() => nudge(1)}><Icon name="plus" size={12} /></button>}
     </label>
   )
 }
@@ -227,7 +301,7 @@ function CodeSection({ obj }: { obj: CodeObject }) {
         onPick={(v) => updateOne(obj.id, obj.type, (o) => { o.theme = v })}
       />
       <div className="nums" style={{ marginTop: 8 }}>
-        <NumberField label="pt" value={obj.fontSize} onCommit={(v) => updateOne(obj.id, obj.type, (o) => { o.fontSize = Math.max(8, v) })} />
+        <NumberField label="pt" stepper value={obj.fontSize} onCommit={(v) => updateOne(obj.id, obj.type, (o) => { o.fontSize = Math.max(8, v) })} />
         <NumberField label="R" value={obj.radius} onCommit={(v) => updateOne(obj.id, obj.type, (o) => { o.radius = Math.max(0, v) })} />
       </div>
       <Toggle label="行番号" on={obj.lineNumbers} onChange={(v) => updateOne(obj.id, obj.type, (o) => { o.lineNumbers = v })} />
@@ -367,8 +441,8 @@ function ObjectPanel({ objs }: { objs: SlideObject[] }) {
           <div style={{ marginTop: 8 }}>
             <Swatches value={textObj.style.color} allowTransparent={false} onPick={(c) => setTextStyle((s) => { s.color = c })} />
           </div>
-          <div className={textObj.type === 'chart' ? 'nums one' : 'nums'} style={{ marginTop: 8 }}>
-            <NumberField label="pt" value={textObj.style.fontSize} onCommit={(v) => setTextStyle((s) => { s.fontSize = Math.max(8, v) })} />
+          <div className={textObj.type === 'chart' ? 'nums one' : 'nums size-row'} style={{ marginTop: 8 }}>
+            <NumberField label="pt" stepper value={textObj.style.fontSize} onCommit={(v) => setTextStyle((s) => { s.fontSize = Math.max(8, v) })} />
             {textObj.type !== 'chart' && (
               <NumberField label="行間" step={0.1} value={textObj.style.lineHeight} onCommit={(v) => setTextStyle((s) => { s.lineHeight = Math.min(3, Math.max(0.8, v)) })} />
             )}
