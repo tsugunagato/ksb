@@ -902,7 +902,7 @@ export const JOURNEYS = {
   },
 
   'text-empty-style': {
-    about: 'insert a text box, change its size, font and color before typing: the box stays in edit mode, then typing fills it; an empty box still goes when you click away',
+    about: 'insert a text box, change its size, font and color before typing: the box stays in edit mode, then typing goes straight into it; an empty box still goes when you click away',
     async run({ page, expect, shot }) {
       const before = objectsOf(await state(page)).length
       await page.keyboard.press('t')
@@ -924,7 +924,7 @@ export const JOURNEYS = {
       await ctx.locator('.swatch').nth(2).click()
       ;({ s, o } = await box())
       expect(!!o && s.editingId === id, 'a color swatch keeps it too')
-      await page.locator(`.canvas [data-obj="${id}"] .editable`).click()
+      expect(await page.evaluate(() => document.activeElement?.classList.contains('editable')), 'focus is back in the text box after the panel change')
       await page.keyboard.type('Hello')
       await page.keyboard.press('Escape')
       ;({ s, o } = await box())
@@ -936,6 +936,9 @@ export const JOURNEYS = {
       const empty = (await state(page)).editingId
       await size.fill('60')
       await size.press('Enter')
+      await ctx.getByText('文字', { exact: true }).click()
+      await page.waitForFunction(() => document.activeElement?.classList.contains('editable'))
+      expect((await state(page)).editingId === empty, 'clicking a blank part of the panel keeps editing and returns focus to the box')
       await clickAt(page, 960, 1040)
       st = await state(page)
       expect(!objectsOf(st).some((x) => x.id === empty) && objectsOf(st).length === before + 1 && st.editingId === null, 'an empty box is still removed when you click away')

@@ -1,13 +1,6 @@
 import { findObject, hasText } from '../model/types'
 import { commit, currentSlide, useEditor } from './store'
 
-/** 編集中の文字を文書に書く。編集は続ける。空の文字ボックスはそのまま残し、消すのは編集を終えるとき */
-export const saveText = (id: string, text: string) =>
-  commit((d) => {
-    const o = findObject(d.slides, id)
-    if (o && hasText(o) && o.text !== text && (o.type !== 'text' || text.trim())) o.text = text
-  })
-
 /** 文字編集の確定。空になった文字ボックスは消す */
 export const finishEditing = (id: string, text: string) => {
   commit((d) => {
