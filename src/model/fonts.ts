@@ -58,3 +58,7 @@ export const parseFontFamily = (raw: unknown): FontFamily | undefined => {
 }
 
 export const googleSpec = (f: Font) => `${f.family.replace(/ /g, '+')}:wght@${f.weights.join(';')}`
+
+export const GOOGLE_FONTS_CSS = 'https://fonts.googleapis.com/css2'
+
+export const googleCssUrl = (family: FontFamily) => `${GOOGLE_FONTS_CSS}?family=${googleSpec(fontOf(family))}&display=swap`

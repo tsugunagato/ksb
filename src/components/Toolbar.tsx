@@ -25,7 +25,6 @@ export function Toolbar() {
       {TOOLS.map((t) => (
         <PillButton
           key={t.tool}
-          dir="right"
           label={t.label}
           kbd={TOOL_KEYS[t.tool].toUpperCase()}
           on={current === t.tool}
@@ -37,7 +36,7 @@ export function Toolbar() {
       ))}
       <div className="sep" />
       {INSERTS.map((t) => (
-        <PillButton key={t.label} dir="right" label={t.label} kbd={t.key} onClick={t.run}>
+        <PillButton key={t.label} label={t.label} kbd={t.key} onClick={t.run}>
           <Icon name={t.icon} />
         </PillButton>
       ))}

@@ -3,14 +3,12 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'aria-label' | 'className'> & {
   label: string
   kbd?: string
-  dir: 'right' | 'left'
-  quiet?: boolean
   on?: boolean
   children: ReactNode
 }
 
-export function PillButton({ label, kbd, dir, quiet, on, children, ...rest }: Props) {
-  const cls = ['pill-btn', `to-${dir}`, on && 'is-on', quiet && 'is-quiet'].filter(Boolean).join(' ')
+export function PillButton({ label, kbd, on, children, ...rest }: Props) {
+  const cls = on ? 'pill-btn is-on' : 'pill-btn'
   return (
     <button {...rest} className={cls} aria-label={label} aria-keyshortcuts={kbd}>
       <span className="pill">
