@@ -1,10 +1,8 @@
 import type { KsbDocument } from '../model/types'
 import { hasStyle } from '../model/types'
-import { CODE_FONT, DEFAULT_FONT, FONTS, NUMBER_FONT, fontCss, fontOf, googleSpec, type FontFamily } from '../model/fonts'
+import { CODE_FONT, DEFAULT_FONT, FONTS, GOOGLE_FONTS_CSS, NUMBER_FONT, fontCss, googleCssUrl, type FontFamily } from '../model/fonts'
 import { SLIDE_NUMBER } from '../model/factory'
 import { useEditor } from '../store/store'
-
-const CSS2 = 'https://fonts.googleapis.com/css2'
 
 const addStylesheet = (href: string) =>
   new Promise<void>((resolve) => {
@@ -20,7 +18,7 @@ const loading = new Map<FontFamily, Promise<void>>()
 const ensureFont = (family: FontFamily) => {
   let p = loading.get(family)
   if (!p) {
-    p = addStylesheet(`${CSS2}?family=${googleSpec(fontOf(family))}&display=swap`)
+    p = addStylesheet(googleCssUrl(family))
     loading.set(family, p)
   }
   return p
@@ -80,7 +78,7 @@ let previews: Promise<void> | null = null
 
 export const loadFontPreviews = () => {
   previews ??= addStylesheet(
-    `${CSS2}?${FONTS.map((f) => `family=${f.family.replace(/ /g, '+')}`).join('&')}&text=${encodeURIComponent([...new Set(FONTS.map((f) => f.label).join(''))].join(''))}&display=swap`,
+    `${GOOGLE_FONTS_CSS}?${FONTS.map((f) => `family=${f.family.replace(/ /g, '+')}`).join('&')}&text=${encodeURIComponent([...new Set(FONTS.map((f) => f.label).join(''))].join(''))}&display=swap`,
   )
   return previews
 }
